@@ -16,7 +16,7 @@ const profile = {
     "en": "Room 841, North Tower, College of Engineering",
     "zh": "工学院北楼 841 室"
   },
-  "avatar": "assets/avatar.svg",
+  "avatar": "assets/uploads/a65d0f11-ad0d-4961-aa71-d68fe720fb04.png",
   "updated": "2026-12",
   "bio": {
     "en": [],
@@ -36,8 +36,8 @@ const experience = [];
 const socialLinks = {
   "googleScholar": "",
   "orcid": "",
-  "github": "",
-  "linkedin": "",
+  "github": "https://github.com/ZZYcccccc",
+  "linkedin": "https://www.linkedin.com/in/yichi-zhang-013504455/",
   "arxiv": ""
 };
 
