@@ -1,0 +1,3 @@
+const resourceCategories = {};
+
+const resources = [];

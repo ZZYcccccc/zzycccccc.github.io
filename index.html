@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Academic homepage, news, research, teaching, students and resources.">
+  <title>Academic homepage</title>
+  <link rel="icon" href="assets/avatar.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="assets/roboto.css">
+  <link rel="stylesheet" href="style.css">
+  <script defer src="content.js"></script>
+  <script defer src="content/publications.js"></script>
+  <script defer src="content/news.js"></script>
+  <script defer src="content/resources.js"></script>
+  <script defer src="assets/social-icons.js"></script>
+  <script defer src="site.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="wrap">
+      <a class="brand" href="#home" hidden></a>
+      <button id="menu-toggle" type="button" aria-controls="navigation" aria-expanded="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path class="bars" d="M2 5h20M2 12h20M2 19h20"/>
+          <path class="close" d="M4 4l16 16M20 4 4 20"/>
+        </svg>
+      </button>
+      <div id="navigation">
+        <a href="#home">Home</a>
+        <a href="#news">News</a>
+        <a href="#research">Research</a>
+        <a href="#teaching">Teaching</a>
+        <a href="#students">Students</a>
+        <a href="#resources">Resources</a>
+      </div>
+      <div class="tools">
+        <button id="lang-toggle" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9.5"/>
+            <ellipse cx="12" cy="12" rx="4.2" ry="9.5"/>
+            <path d="M2.5 12h19"/>
+          </svg>
+          <span>中文</span>
+        </button>
+        <button id="theme-toggle" type="button">
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.8 14.1A9.2 9.2 0 0 1 9.9 3.2a9.1 9.1 0 1 0 10.9 10.9Z"/>
+          </svg>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4.5"/>
+            <path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2.1 2.1m11.4 11.4 2.1 2.1m0-15.6-2.1 2.1M6.3 17.7l-2.1 2.1"/>
+          </svg>
+        </button>
+      </div>
+    </nav>
+    <div id="progress" aria-hidden="true"></div>
+  </header>
+
+  <main class="wrap" tabindex="-1">
+    <noscript>Enable JavaScript to view this homepage. 请启用 JavaScript 查看本页。</noscript>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span id="copyright"></span>
+      <time></time>
+    </div>
+  </footer>
+</body>
+</html>
