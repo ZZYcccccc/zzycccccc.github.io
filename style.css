@@ -301,8 +301,9 @@ footer time { color: #c9c9cc; }
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 8px 20px;
 }
+.page-heading h1 { margin-inline-end: auto; }
 .export-bib {
   display: flex;
   align-items: center;
@@ -506,8 +507,8 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
 .news-post .news-meta { flex-wrap: wrap; }
 .news-item .news-meta { flex-direction: column; gap: 3px; padding-top: 2px; }
 .news-item h2, .resource-item h2 { font-size: 1.17rem; line-height: 1.42; border: 0; }
-.news-item a { color: var(--ink); }
-.news-item a:hover { color: var(--accent); }
+.news-item a, .resource-item h2 a { color: var(--ink); }
+.news-item a:hover, .resource-item h2 a:hover { color: var(--accent); }
 .news-item p, .resource-item p { color: var(--secondary); }
 .news-back { display: inline-block; margin-bottom: 24px; font-size: .95rem; }
 .news-post { max-width: 43rem; }
@@ -516,7 +517,7 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
 .news-post p { margin-block: 1em; white-space: pre-line; }
 .resource-list { margin-top: 26px; border-top: 1px solid var(--line); }
 .resource-filters:has(#reset-search:not([hidden])) + .resource-list { margin-top: 6px; }
-.resource-item { grid-template-columns: auto 1fr auto; gap: 16px; }
+.resource-item { grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; }
 .file-icon { color: var(--secondary); width: 25px; height: 25px; stroke-width: 1.4; }
 .resource-item small { display: block; color: var(--secondary); margin-top: 5px; }
 .file-download {
@@ -528,6 +529,40 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
   font-size: .94rem;
   font-weight: 450;
 }
+.text-actions, .reader-tools, .reader-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 18px;
+}
+.text-actions { align-self: center; font-size: .94rem; }
+.resource-read, .resource-back { display: inline-flex; align-items: center; min-height: 40px; }
+.text-download { color: var(--accent); }
+.text-download:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Preserve the original indents and line breaks in a comfortable reading measure. */
+.text-resource { max-width: 42rem; margin-inline: auto; }
+.reader-tools {
+  justify-content: space-between;
+  font-size: .94rem;
+  margin-bottom: clamp(18px, 4vw, 36px);
+}
+.text-resource header {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 18px;
+  margin-bottom: 26px;
+}
+.text-resource h1 { line-height: 1.32; text-wrap: balance; }
+.reader-meta { color: var(--secondary); font-size: .9rem; gap: 6px 10px; margin-top: 12px; }
+.reader-meta:empty { display: none; }
+.text-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  tab-size: 4;
+  font-size: clamp(1.03rem, .98rem + .25vw, 1.125rem);
+  line-height: 1.8;
+}
+.text-body:lang(zh) { line-height: 1.95; }
 @media (max-width: 840px) {
   #navigation { gap: 15px; }
   .tools { margin-left: 15px; padding-left: 14px; gap: 7px; }
@@ -595,9 +630,11 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
   .news-item h2, .resource-item h2 { font-size: 1.09rem; }
   .news-post h1 { font-size: 1.65rem; }
   .resource-list { margin-top: 22px; }
-  .resource-item { grid-template-columns: auto 1fr; gap: 0 10px; padding-block: 18px 12px; }
+  .resource-item { grid-template-columns: auto minmax(0, 1fr); gap: 0 10px; padding-block: 18px 12px; }
   .file-icon { width: 21px; height: 23px; }
-  .file-download { grid-column: 2; justify-self: start; }
+  .resource-item > .file-download, .text-actions { grid-column: 2; justify-self: start; }
+  .text-actions, .reader-tools { column-gap: 12px; }
+  .text-resource header { margin-bottom: 20px; padding-bottom: 15px; }
   .paper-filters, .resource-filters { margin-top: 18px; }
   .filter-fields { flex-wrap: wrap; gap: 10px; }
   .search-box { flex: 1 0 100%; font-size: 1rem; }
@@ -634,7 +671,7 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
 }
 
 @media print {
-  .topbar, footer, .copy, .export-bib, .paper-filters, .resource-filters { display: none; }
+  .topbar, footer, .copy, .export-bib, .paper-filters, .resource-filters, .reader-tools { display: none; }
   main { padding-block: 0; }
   .wrap { width: 100%; }
   section article { break-inside: avoid; }

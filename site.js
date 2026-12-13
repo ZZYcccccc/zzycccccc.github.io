@@ -422,10 +422,14 @@
   function exportCitations() {
     const entries = [...main.querySelectorAll(".paper:not([hidden]) .citation code")].map(el => el.textContent);
     if (!entries.length) return;
-    const file = new Blob([entries.join("\n\n") + "\n"], { type: "application/x-bibtex;charset=utf-8" });
+    downloadText(entries.join("\n\n") + "\n", "publications.bib", "application/x-bibtex");
+  }
+
+  function downloadText(text, filename, type = "text/plain") {
+    const file = new Blob([text], { type: type + ";charset=utf-8" });
     const link = document.createElement("a");
     link.href = URL.createObjectURL(file);
-    link.download = "publications.bib";
+    link.download = filename;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 1000);
   }
@@ -553,9 +557,19 @@
     return `${size} ${["B", "KB", "MB", "GB"][unit]}`;
   }
 
+  function textFilename(item) {
+    const clean = translated(item.title).trim().replace(/\.txt$/i, "")
+      .replace(/[\\/:*?"<>|\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+/g, " ")
+      .replace(/\s+/g, " ").trim();
+    // Limit the UTF-8 filename even for multibyte scripts and emoji.
+    let stem = Array.from(clean).slice(0, 60).join("").replace(/^[. ]+|[. ]+$/g, "");
+    if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(stem)) stem = "_" + stem;
+    return (stem || t("Notes", "资料")) + ".txt";
+  }
+
   function resourceDetails(item, index) {
     const file = fileLink(item.file);
-    const name = item.filename || file.split(/[?#]/)[0].split("/").pop();
+    const name = item.kind === "text" ? textFilename(item) : item.filename || file.split(/[?#]/)[0].split("/").pop();
     const extension = name.lastIndexOf(".");
     const format = extension > 0 ? name.slice(extension + 1).toUpperCase() : "";
     const category = Object.hasOwn(resourceCategories, item.category) ? item.category : "other";
@@ -566,7 +580,7 @@
     const categories = new Set(entries.map(entry => entry.category));
     const formats = [...new Set(entries.map(entry => entry.format).filter(Boolean))].sort();
     return searchControls("resource", t("Search resources", "搜索资源"),
-      t("Name, file or keyword…", "搜索名称、文件名或关键词…"), `
+      t("Name, text, file or keyword…", "搜索名称、正文、文件名或关键词…"), `
         <select id="resource-category" name="category" aria-label="${t("Category", "资源分类")}">
           <option value="">${t("All categories", "全部分类")}</option>
           ${Object.entries(resourceCategories).filter(([key]) => categories.has(key))
@@ -583,6 +597,7 @@
     const rows = [...main.querySelectorAll(".resource-item")].map(el => {
       const { item, name, category, format } = resourceDetails(resources[el.dataset.index]);
       const text = [name, item.title?.en, item.title?.zh, item.description?.en, item.description?.zh,
+        item.text?.en, item.text?.zh,
         item.keywords, ...Object.values(resourceCategories[category] || {})].join(" ").toLowerCase();
       return { el, category, format, text };
     });
@@ -595,6 +610,36 @@
     });
   }
 
+  const downloadIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>`;
+
+  function textDownload(index, title) {
+    const label = t("Download TXT", "下载 TXT");
+    return `<button type="button" class="file-download text-download" data-download-text="${index}"
+      aria-label="${label} · ${title}">${downloadIcon}${label}</button>`;
+  }
+
+  function textExcerpt(item) {
+    const limit = t(155, 72);
+    const chars = Array.from(translated(item.text).trim().slice(0, limit * 2).replace(/\s+/g, " "));
+    return chars.length > limit ? chars.slice(0, limit).join("").trimEnd() + "…" : chars.join("");
+  }
+
+  function textResource(item) {
+    const back = `<a class="resource-back" href="#resources">← ${t("Back to resources", "返回资源")}</a>`;
+    if (!item) return `${back}<h1>${t("Resource not found", "未找到资料")}</h1>`;
+    const { index, category } = resourceDetails(item, resources.indexOf(item));
+    const title = local(item.title) || t("Untitled resource", "未命名资源");
+    const locale = hasText(item.text?.[language]) ? root.lang : t("zh-CN", "en");
+    return `<article class="text-resource">
+      <div class="reader-tools">${back}${textDownload(index, title)}</div>
+      <header>
+        <h1>${title}</h1>
+        <div class="reader-meta">${pinLabel(item)}${local(resourceCategories[category])}</div>
+      </header>
+      <div class="text-body" dir="auto" lang="${locale}"></div>
+    </article>`;
+  }
+
   function resourceList() {
     if (!resources.length) return `<p class="empty">${t("No resources yet.", "暂无资源。")}</p>`;
     // Some browsers preview a local text file instead of downloading it.
@@ -602,22 +647,25 @@
     const entries = resources.map(resourceDetails).sort((a, b) => pinnedFirst(a.item, b.item));
     return resourceControls(entries) + `<div class="resource-list">${entries.map(({ item, index, file, name, category, format }) => {
       const info = [translated(resourceCategories[category]), format, fileSize(item.bytes)].filter(Boolean).join(" · ");
-      const description = translated(item.description);
+      const read = item.kind === "text" ? "#resources/" + encodeURIComponent(item.id) : "";
+      const description = translated(item.description) || (read && textExcerpt(item));
       const title = escape(translated(item.title) || name || t("Untitled resource", "未命名资源"));
       return `
-        <article class="resource-item${item.pinned === true ? " is-pinned" : ""}" data-index="${index}">
+        <article class="resource-item${read ? " is-text" : ""}${item.pinned === true ? " is-pinned" : ""}" data-index="${index}">
           <svg class="file-icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8zM14 2v6h6M8 12h8M8 16h6"/>
           </svg>
           <div>
-            <h2>${pinLabel(item)}${title}</h2>
+            <h2>${pinLabel(item)}${read ? `<a href="${read}">${title}</a>` : title}</h2>
             ${description ? `<p>${escape(description)}</p>` : ""}
             ${info ? `<small>${escape(info)}</small>` : ""}
           </div>
-          ${file ? `<a class="file-download" href="${escape(file)}" download="${escape(name)}" ${target}
+          ${read ? `<div class="text-actions">
+            <a class="resource-read" href="${read}" aria-label="${t("Read", "在线阅读")} · ${title}">${t("Read", "在线阅读")}</a>
+            ${textDownload(index, title)}
+          </div>` : file ? `<a class="file-download" href="${escape(file)}" download="${escape(name)}" ${target}
              aria-label="${t("Download", "下载")} ${title}">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
-            ${t("Download", "下载")}
+            ${downloadIcon}${t("Download", "下载")}
           </a>` : ""}
         </article>`;
     }).join("")}</div>`;
@@ -652,13 +700,17 @@
     }
     const isPost = route.startsWith("news/");
     const post = isPost && newsItems.find(item => "news/" + encodeURIComponent(item.id) === route);
-    const key = isPost ? "news" : route;
+    const isReader = route.startsWith("resources/");
+    const note = isReader && resources.find(item => item.kind === "text" && "resources/" + encodeURIComponent(item.id) === route);
+    const key = isPost ? "news" : isReader ? "resources" : route;
     const page = Object.hasOwn(pages, key) ? pages[key] : pages.home;
     const isHome = page === pages.home;
     const name = displayName();
     root.lang = t("en", "zh-CN");
-    document.title = isHome ? name : `${post ? translated(post.title) : page[language]} | ${name}`;
-    const description = post ? translated(post.body) : textList(translated(profile.bio))[0];
+    const detail = post || note;
+    document.title = isHome ? name : `${detail ? translated(detail.title) : page[language]} | ${name}`;
+    const description = note ? translated(note.description) || translated(note.text)
+      : post ? translated(post.body) : textList(translated(profile.bio))[0];
     $('meta[name="description"]').content = (description || translated(profile.interests) || name)
       .replaceAll("**", "").slice(0, 170);
 
@@ -685,7 +737,8 @@
         ${t("Export BibTeX", "导出 BibTeX")}
       </button>` : "";
     const heading = isHome ? "" : `<header class="page-heading"><h1>${local(page)}</h1>${download}</header>`;
-    main.innerHTML = isPost ? newsPost(post) : heading + page.render();
+    main.innerHTML = isPost ? newsPost(post) : isReader ? textResource(note) : heading + page.render();
+    if (note) $(".text-body").textContent = translated(note.text);
     if ($("#paper-search")) bindPaperSearch();
     if ($("#resource-search")) bindResourceSearch();
     const copyright = $("#copyright");
@@ -757,6 +810,12 @@
       return;
     }
     if (event.target.closest(".export-bib")) return exportCitations();
+    const download = event.target.closest("[data-download-text]");
+    if (download) {
+      const item = resources[download.dataset.downloadText];
+      if (item?.kind === "text") downloadText(translated(item.text), textFilename(item));
+      return;
+    }
     const button = event.target.closest(".copy");
     if (!button) return;
     const code = button.parentElement.querySelector("code");
