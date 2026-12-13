@@ -25,7 +25,10 @@ const profile = {
   "settings": {
     "language": "en",
     "theme": "light",
-    "hidden": []
+    "hidden": [
+      "students",
+      "teaching"
+    ]
   }
 };
 
