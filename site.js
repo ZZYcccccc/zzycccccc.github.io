@@ -88,6 +88,14 @@
     </div>`;
   }
 
+  function historyPeriod(entry) {
+    const start = String(entry.start ?? "").trim();
+    const end = String(entry.end ?? "").trim();
+    if (!start && !end) return "";
+    const until = !end || /^(?:至今|present)$/i.test(end) ? t("Present", "至今") : end;
+    return [start, until].filter(Boolean).join("–");
+  }
+
   function historySection(label, entries) {
     if (!entries.length) return "";
     return `<section class="history">
@@ -96,7 +104,7 @@
         <li>
           <strong>${local(entry.institution)}</strong>
           <span class="qualification">${local(entry.degree || entry.position)}</span>
-          <span class="period">${entry.start ? escape(entry.start) + "–" + escape(entry.end || t("Present", "至今")) : escape(entry.end)}</span>
+          <span class="period">${escape(historyPeriod(entry))}</span>
         </li>`).join("")}
       </ul>
     </section>`;

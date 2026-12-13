@@ -128,17 +128,19 @@ h1 span:lang(en) { letter-spacing: 0; }
 .intro { margin-bottom: 26px; }
 .contacts a, .contacts span { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .contacts {
+  --contact-color: #505058;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   margin-top: 12px;
-  color: #505058;
+  color: var(--contact-color);
   gap: 7px;
   text-wrap: balance;
   font-size: 1rem;
   line-height: 1.5;
 }
-[data-theme="dark"] .contacts { color: var(--secondary); }
+.contacts svg { color: var(--contact-color); }
+[data-theme="dark"] .contacts { --contact-color: var(--secondary); }
 .profile {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 30%;
