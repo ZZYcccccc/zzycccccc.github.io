@@ -6,6 +6,7 @@
   const main = $("main");
   const menu = $("#menu-toggle");
   const languageButton = $("#lang-toggle");
+  const styleGroup = $("#style-toggle");
   const themeButton = $("#theme-toggle");
   const copyrightNotice = $("#copyright-notice");
   const links = [...document.querySelectorAll("#navigation a")];
@@ -27,6 +28,7 @@
 
   let language = (preview?.language || preference("homepage.language") || settings.language) === "zh" ? "zh" : "en";
   let theme = (preview?.theme || preference("homepage.theme") || settings.theme) === "dark" ? "dark" : "light";
+  let pageStyle = (preview?.style || preference("homepage.style")) === "classic" ? "classic" : "modern";
   const t = (en, zh) => language === "zh" ? zh : en;
   const escape = (s) => String(s ?? "").replaceAll("&", "&amp;").replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -133,31 +135,40 @@
     const secondaryName = hasText(alternate) && alternate !== displayName()
       ? ` <span lang="${t("zh-CN", "en")}">${escape(alternate)}</span>` : "";
     const paragraphs = textList(translated(bio));
-    const hasContacts = hasText(email) || [company, position, office].some(value => translated(value));
+    const copy = t("Copy email address", "复制邮箱");
     return `
       <article class="profile">
         <header class="intro">
-          <h1>${nameHtml()}${secondaryName}</h1>
-          ${hasContacts ? `<div class="contacts">
-            ${translated(company) ? `<span>
+          <img class="avatar" src="${escape(fileLink(avatar) || "assets/avatar.svg")}" width="176" height="176" alt="${local(name)}">
+          <div class="identity">
+            <h1>${nameHtml()}${secondaryName}</h1>
+            ${translated(company) ? `<p class="affiliation">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 21h20M5 21V3h10v18m0-12h5v12M9 7h2m-2 4h2m-2 4h2m-1 6v-2"/></svg>
               ${local(company)}
-            </span>` : ""}
-            ${translated(position) ? `<span>
+            </p>` : ""}
+            ${translated(position) ? `<p class="position">
               <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M2 12q10 4 20 0M12 13v3"/></svg>
               ${local(position)}
-            </span>` : ""}
-            ${hasText(email) ? `<a href="mailto:${escape(email.trim())}">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="2"/><path d="m3 6 9 7 9-7"/></svg>
-              ${escape(email)}
-            </a>` : ""}
-            ${translated(office) ? `<span>
+            </p>` : ""}
+          </div>
+          <div class="contacts">
+            ${hasText(email) ? `<div class="contact-line">
+              <a class="mail" href="mailto:${escape(email.trim())}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 9 7 9-7"/></svg>
+                <span>${escape(email.trim())}</span>
+              </a>
+              <button type="button" class="copy-email" aria-label="${copy}" title="${copy}">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2.5"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v10a1 1 0 0 0 1 1h1"/></svg>
+                <span role="status"></span>
+              </button>
+            </div>` : ""}
+            ${translated(office) ? `<div class="contact-line office">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.8"/></svg>
               ${local(office)}
-            </span>` : ""}
-          </div>` : ""}
+            </div>` : ""}
+          </div>
+          ${socialProfiles()}
         </header>
-        <img class="avatar" src="${escape(fileLink(avatar) || "assets/avatar.svg")}" width="500" height="600" alt="${local(name)}">
         ${paragraphs.length || translated(interests) ? `<div class="bio">
           ${paragraphs.map(p => `<p>${escape(p).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}</p>`).join("")}
           ${translated(interests) ? `<p class="interests"><strong>${t("Research interests", "研究方向")}</strong>${local(interests)}</p>` : ""}
@@ -167,7 +178,6 @@
             ${historySection(t("Professional Experience", "职业经历"), experience)}
             ${historySection(t("Education", "教育经历"), education)}
           </div>` : ""}
-        ${socialProfiles()}
       </article>`;
   }
 
@@ -576,32 +586,64 @@
     return { item, index, file, name, category, format };
   }
 
+  const chevron = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>`;
+  const downloadIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>`;
+  const folderIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7zm0 2h20"/></svg>`;
+  const allIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H5a2 2 0 0 0-2 2v5h7zm4 0h5a2 2 0 0 1 2 2v5h-7zM3 14h7v7H5a2 2 0 0 1-2-2zm11 0h7v5a2 2 0 0 1-2 2h-5z"/></svg>`;
+
   function resourceControls(entries) {
-    const categories = new Set(entries.map(entry => entry.category));
+    const counts = new Map();
+    for (const { category } of entries) counts.set(category, (counts.get(category) || 0) + 1);
+    const categories = [
+      { key: "", name: t("All resources", "全部资源"), count: entries.length },
+      ...Object.entries(resourceCategories).filter(([key]) => counts.has(key))
+        .map(([key, label]) => ({ key, name: local(label), count: counts.get(key) }))
+    ];
     const formats = [...new Set(entries.map(entry => entry.format).filter(Boolean))].sort();
-    return searchControls("resource", t("Search resources", "搜索资源"),
-      t("Name, text, file or keyword…", "搜索名称、正文、文件名或关键词…"), `
-        <select id="resource-category" name="category" aria-label="${t("Category", "资源分类")}">
-          <option value="">${t("All categories", "全部分类")}</option>
-          ${Object.entries(resourceCategories).filter(([key]) => categories.has(key))
-            .map(([key, label]) => `<option value="${escape(key)}">${local(label)}</option>`).join("")}
+    const label = t("Categories", "资源分类");
+    const sidebar = `<aside class="library-sidebar" aria-label="${label}">
+      <h2>${label}</h2>
+      ${categories.map(({ key, name, count }) => `
+        <button type="button" data-category="${escape(key)}" aria-pressed="false">
+          ${key ? folderIcon : allIcon}<span>${name}</span><small>${count}</small>
+        </button>`).join("")}
+    </aside>`;
+    const controls = searchControls("resource", t("Search resources", "搜索资源"),
+      t("Search resources…", "搜索名称、正文或关键词…"), `
+        <select id="resource-category" name="category" aria-label="${label}">
+          ${categories.map(({ key, name, count }) =>
+            `<option value="${escape(key)}">${name} (${count})</option>`).join("")}
         </select>
         ${formats.length ? `
-          <select id="resource-format" name="format" aria-label="${t("File format", "文件格式")}">
+          <select id="resource-format" name="format" ${formats.length === 1 ? "data-single" : ""} aria-label="${t("File format", "文件格式")}">
             <option value="">${t("All formats", "全部格式")}</option>
             ${formats.map(format => `<option>${escape(format)}</option>`).join("")}
           </select>` : ""}`);
+    return { sidebar, controls };
   }
 
   function bindResourceSearch() {
+    const select = $("#resource-category");
+    const buttons = main.querySelectorAll("[data-category]");
+    for (const button of buttons) {
+      button.addEventListener("click", () => {
+        select.value = button.dataset.category;
+        select.dispatchEvent(new Event("change"));
+        const library = $(".library");
+        if (library.getBoundingClientRect().top < $(".topbar").offsetHeight) {
+          library.scrollIntoView({ block: "start" });
+        }
+      });
+    }
     const rows = [...main.querySelectorAll(".resource-item")].map(el => {
       const { item, name, category, format } = resourceDetails(resources[el.dataset.index]);
       const text = [name, item.title?.en, item.title?.zh, item.description?.en, item.description?.zh,
-        item.text?.en, item.text?.zh,
+        item.text?.en, item.text?.zh, format,
         item.keywords, ...Object.values(resourceCategories[category] || {})].join(" ").toLowerCase();
       return { el, category, format, text };
     });
     bindSearch(resourceFilters, rows, (count, active, terms) => {
+      for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.category === select.value));
       $(".resource-list").hidden = !count;
       highlightMatches(terms);
       if (!count) return t("No matching resources. Try another keyword or filter.",
@@ -610,65 +652,199 @@
     });
   }
 
-  const downloadIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>`;
-
   function textDownload(index, title) {
     const label = t("Download TXT", "下载 TXT");
     return `<button type="button" class="file-download text-download" data-download-text="${index}"
-      aria-label="${label} · ${title}">${downloadIcon}${label}</button>`;
+      aria-label="${label} · ${title}">${downloadIcon}<span>${label}</span></button>`;
   }
 
   function textExcerpt(item) {
     const limit = t(155, 72);
-    const chars = Array.from(translated(item.text).trim().slice(0, limit * 2).replace(/\s+/g, " "));
-    return chars.length > limit ? chars.slice(0, limit).join("").trimEnd() + "…" : chars.join("");
+    const lines = translated(item.text).trim().slice(0, limit * 2).split(/\s*\n\s*/);
+    const chars = Array.from(lines.slice(0, 3).join("\n"));
+    const more = lines.length > 3 || chars.length > limit;
+    return chars.slice(0, limit).join("").trimEnd() + (more ? "…" : "");
+  }
+
+  const readerSizes = [1, 1.125, 1.25, 1.4375, 1.625];
+  const savedSize = Number.parseInt(preference("homepage.readerSize"), 10);
+  let readerSize = readerSizes[savedSize] ? savedSize : 1;
+
+  function sizeReader() {
+    $(".text-body").style.fontSize = readerSizes[readerSize] + "rem";
+    $('[data-font="-1"]').disabled = readerSize === 0;
+    $('[data-font="1"]').disabled = readerSize === readerSizes.length - 1;
+    $(".font-control [role=status]").textContent = t(`Text size ${readerSize + 1} of ${readerSizes.length}`,
+      `字号 ${readerSize + 1}，共 ${readerSizes.length} 档`);
   }
 
   function textResource(item) {
-    const back = `<a class="resource-back" href="#resources">← ${t("Back to resources", "返回资源")}</a>`;
+    const back = `<a class="resource-back" href="#resources">${chevron}${t("Resources", "返回资源")}</a>`;
     if (!item) return `${back}<h1>${t("Resource not found", "未找到资料")}</h1>`;
     const { index, category } = resourceDetails(item, resources.indexOf(item));
     const title = local(item.title) || t("Untitled resource", "未命名资源");
+    const label = local(resourceCategories[category]);
+    const meta = pinLabel(item) + (label === title ? "" : label);
     const locale = hasText(item.text?.[language]) ? root.lang : t("zh-CN", "en");
     return `<article class="text-resource">
-      <div class="reader-tools">${back}${textDownload(index, title)}</div>
+      <div class="reader-tools">
+        ${back}
+        <div class="font-control" role="group" aria-label="${t("Text size", "阅读字号")}">
+          <button type="button" data-font="-1" aria-label="${t("Decrease text size", "缩小字号")}">A</button>
+          <button type="button" data-font="1" aria-label="${t("Increase text size", "放大字号")}">A</button>
+          <span class="visually-hidden" role="status"></span>
+        </div>
+        ${textDownload(index, title)}
+      </div>
       <header>
         <h1>${title}</h1>
-        <div class="reader-meta">${pinLabel(item)}${local(resourceCategories[category])}</div>
+        ${meta ? `<div class="reader-meta">${meta}</div>` : ""}
       </header>
       <div class="text-body" dir="auto" lang="${locale}"></div>
     </article>`;
   }
 
+  const previewTypes = {
+    PNG: "image/png", JPG: "image/jpeg", JPEG: "image/jpeg", GIF: "image/gif", WEBP: "image/webp",
+    PDF: "application/pdf", TXT: "text/plain", CSV: "text/plain", TSV: "text/plain", MD: "text/plain"
+  };
+  const textLimit = 256 * 1024;
+
+  function previewType({ item, file, format }) {
+    const type = previewTypes[format];
+    if (!file || !type || (type === "text/plain" && item.bytes > textLimit)) return "";
+    const url = new URL(file, document.baseURI);
+    if (preview && url.protocol === "blob:") return type;
+    if (!url.href.startsWith(new URL("assets/", document.baseURI).href)) return "";
+    if (!url.pathname.toUpperCase().endsWith("." + format)) return "";
+    if (url.protocol === "file:" && !type.startsWith("image/")) return "";
+    return type;
+  }
+
+  function fileDownload({ file, name }, title) {
+    if (!file) return "";
+    const label = t("Download", "下载");
+    const target = location.protocol === "file:" ? 'target="_blank" rel="noopener"' : "";
+    return `<a class="file-download" href="${escape(file)}" download="${escape(name)}" ${target}
+      aria-label="${label} · ${title}">${downloadIcon}<span>${label}</span></a>`;
+  }
+
+  function resourceIcon(format) {
+    const kind = format === "PDF" ? "pdf" : /^(CSV|TSV|XLSX?)$/.test(format) ? "table" :
+      previewTypes[format]?.startsWith("image/") ? "image" : "document";
+    const shape = kind === "table" ? "M8 12h8m-8 4h8m-4-4v7" :
+      kind === "image" ? "m7 18 3-4 2 2 2-3 3 5z" : "M8 12h8M8 16h6";
+    return `<span class="file-icon ${kind}"><svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6${shape}"/>
+    </svg></span>`;
+  }
+
+  function resourceRow(entry) {
+    const { item, index, name, category, format } = entry;
+    const read = item.kind === "text" ? "#resources/" + encodeURIComponent(item.id) : "";
+    const description = translated(item.description) || (read && textExcerpt(item));
+    const title = escape(translated(item.title) || name || t("Untitled resource", "未命名资源"));
+    const categoryLabel = local(resourceCategories[category]);
+    const info = [categoryLabel !== title && categoryLabel, read ? t("Text", "纯文本") : escape(format),
+      fileSize(item.bytes)].filter(Boolean).join(" · ");
+    const previewable = previewType(entry);
+    const link = read ? `<a href="${read}">${title}</a>` :
+      previewable ? `<button type="button" data-preview="${index}">${title}</button>` : title;
+    const action = read ? `<a class="resource-read" href="${read}" aria-label="${t("Read", "在线阅读")} · ${title}">${t("Read", "阅读")}${chevron}</a>` :
+      previewable ? `<button type="button" class="resource-read" data-preview="${index}" aria-label="${t("Preview", "预览")} · ${title}">${t("Preview", "预览")}${chevron}</button>` : "";
+    const download = read ? textDownload(index, title) : fileDownload(entry, title);
+    return `
+      <article class="resource-item${read ? " is-text" : ""}${item.pinned ? " is-pinned" : ""}" data-index="${index}">
+        ${resourceIcon(format)}
+        <div class="resource-copy">
+          <h2>${pinLabel(item)}${link}</h2>
+          ${description ? `<p>${escape(description)}</p>` : ""}
+          ${info ? `<small>${info}</small>` : ""}
+        </div>
+        <div class="text-actions">${action}${download}</div>
+      </article>`;
+  }
+
   function resourceList() {
     if (!resources.length) return `<p class="empty">${t("No resources yet.", "暂无资源。")}</p>`;
-    // Some browsers preview a local text file instead of downloading it.
-    const target = location.protocol === "file:" ? 'target="_blank" rel="noopener"' : "";
     const entries = resources.map(resourceDetails).sort((a, b) => pinnedFirst(a.item, b.item));
-    return resourceControls(entries) + `<div class="resource-list">${entries.map(({ item, index, file, name, category, format }) => {
-      const info = [translated(resourceCategories[category]), format, fileSize(item.bytes)].filter(Boolean).join(" · ");
-      const read = item.kind === "text" ? "#resources/" + encodeURIComponent(item.id) : "";
-      const description = translated(item.description) || (read && textExcerpt(item));
-      const title = escape(translated(item.title) || name || t("Untitled resource", "未命名资源"));
-      return `
-        <article class="resource-item${read ? " is-text" : ""}${item.pinned === true ? " is-pinned" : ""}" data-index="${index}">
-          <svg class="file-icon" viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M14 2H5a1 1 0 0 0-1 1v18a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8zM14 2v6h6M8 12h8M8 16h6"/>
-          </svg>
-          <div>
-            <h2>${pinLabel(item)}${read ? `<a href="${read}">${title}</a>` : title}</h2>
-            ${description ? `<p>${escape(description)}</p>` : ""}
-            ${info ? `<small>${escape(info)}</small>` : ""}
-          </div>
-          ${read ? `<div class="text-actions">
-            <a class="resource-read" href="${read}" aria-label="${t("Read", "在线阅读")} · ${title}">${t("Read", "在线阅读")}</a>
-            ${textDownload(index, title)}
-          </div>` : file ? `<a class="file-download" href="${escape(file)}" download="${escape(name)}" ${target}
-             aria-label="${t("Download", "下载")} ${title}">
-            ${downloadIcon}${t("Download", "下载")}
-          </a>` : ""}
-        </article>`;
-    }).join("")}</div>`;
+    const { sidebar, controls } = resourceControls(entries);
+    return `<div class="library">${sidebar}<div class="library-content">${controls}
+      <div class="resource-list">${entries.map(resourceRow).join("")}</div>
+    </div></div>`;
+  }
+
+  // Keep attachments inert, even when served as generic downloads by the editor.
+  async function previewFile(index) {
+    const entry = resourceDetails(resources[index], index);
+    const type = previewType(entry);
+    if (!type) return;
+    const title = escape(translated(entry.item.title) || entry.name);
+    const dialog = document.createElement("dialog");
+    dialog.className = "file-preview";
+    dialog.setAttribute("aria-labelledby", "preview-title");
+    dialog.innerHTML = `<div class="preview-bar">
+      <h2 id="preview-title">${title}</h2>${fileDownload(entry, title)}
+      <button type="button" aria-label="${t("Close", "关闭")}" autofocus>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div><div class="preview-content" role="status">${t("Loading…", "正在加载…")}</div>`;
+    const content = dialog.querySelector(".preview-content");
+    const controller = new AbortController();
+    let objectURL;
+    dialog.querySelector("button").onclick = () => dialog.close();
+    dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
+    dialog.onclose = () => {
+      controller.abort();
+      if (objectURL) URL.revokeObjectURL(objectURL);
+      dialog.remove();
+    };
+    document.body.append(dialog);
+    dialog.showModal();
+    function unavailable() {
+      content.textContent = t("Preview unavailable. Download the file to open it.",
+        "暂时无法预览，请下载后查看。");
+    }
+    try {
+      let source = entry.file;
+      if (location.protocol !== "file:") {
+        const response = await fetch(entry.file, { signal: controller.signal, redirect: "error" });
+        if (!response.ok) return unavailable();
+        const limit = type === "text/plain" ? textLimit : 50 * 1024 * 1024;
+        const stream = response.body.getReader();
+        const chunks = [];
+        let length = 0;
+        while (true) {
+          const { done, value } = await stream.read();
+          if (done) break;
+          length += value.byteLength;
+          if (length > limit) {
+            await stream.cancel();
+            return unavailable();
+          }
+          chunks.push(value);
+        }
+        const blob = new Blob(chunks, { type });
+        if (type === "text/plain") {
+          const text = document.createElement("pre");
+          text.textContent = await blob.text();
+          content.replaceChildren(text);
+          return;
+        }
+        if (type === "application/pdf" && (await blob.slice(0, 5).text() !== "%PDF-" ||
+            navigator.pdfViewerEnabled === false)) return unavailable();
+        if (!dialog.open) return;
+        objectURL = URL.createObjectURL(blob);
+        source = objectURL;
+      }
+      const media = document.createElement(type === "application/pdf" ? "iframe" : "img");
+      media.title = media.alt = translated(entry.item.title) || entry.name;
+      media.onerror = unavailable;
+      media.src = source;
+      content.replaceChildren(media);
+    } catch {
+      if (dialog.open) unavailable();
+    }
   }
 
   const pages = {
@@ -679,6 +855,20 @@
     students: { en: "Students", zh: "学生", render: students },
     resources: { en: "Resources", zh: "资源", render: resourceList }
   };
+
+  // Switching layouts in place keeps filters, expanded articles and reader state intact.
+  function setPageStyle() {
+    const classic = pageStyle === "classic";
+    root.dataset.style = pageStyle;
+    styleGroup.setAttribute("aria-label", t("Page style", "页面风格"));
+    for (const button of styleGroup.querySelectorAll("button")) {
+      const choice = button.dataset.styleChoice;
+      button.title = choice === "classic" ? t("Classic", "经典") : t("Modern", "简洁");
+      button.setAttribute("aria-label", button.title);
+      button.setAttribute("aria-pressed", String(choice === pageStyle));
+    }
+    $(".brand").hidden = classic && !!$(".profile");
+  }
 
   function setTheme() {
     root.dataset.theme = theme;
@@ -693,6 +883,7 @@
   }
 
   function render() {
+    $(".file-preview")?.close();
     let route = location.hash.slice(1) || preview?.route || "";
     if (hiddenPages.has(route.split("/")[0])) {
       route = "home";
@@ -714,7 +905,6 @@
     $('meta[name="description"]').content = (description || translated(profile.interests) || name)
       .replaceAll("**", "").slice(0, 170);
 
-    $(".brand").hidden = isHome;
     $(".brand").innerHTML = nameHtml();
     $("nav").setAttribute("aria-label", t("Main navigation", "主导航"));
     menu.setAttribute("aria-label", t("Menu", "菜单"));
@@ -738,7 +928,11 @@
       </button>` : "";
     const heading = isHome ? "" : `<header class="page-heading"><h1>${local(page)}</h1>${download}</header>`;
     main.innerHTML = isPost ? newsPost(post) : isReader ? textResource(note) : heading + page.render();
-    if (note) $(".text-body").textContent = translated(note.text);
+    setPageStyle();
+    if (note) {
+      $(".text-body").textContent = translated(note.text);
+      sizeReader();
+    }
     if ($("#paper-search")) bindPaperSearch();
     if ($("#resource-search")) bindResourceSearch();
     const copyright = $("#copyright");
@@ -785,6 +979,14 @@
     if (!event.target.closest("nav")) closeMenu();
   });
 
+  styleGroup.addEventListener("click", event => {
+    const button = event.target.closest("[data-style-choice]");
+    if (!button || button.dataset.styleChoice === pageStyle) return;
+    pageStyle = button.dataset.styleChoice;
+    preference("homepage.style", pageStyle);
+    setPageStyle();
+    progress();
+  });
   themeButton.addEventListener("click", () => {
     theme = theme === "light" ? "dark" : "light";
     preference("homepage.theme", theme);
@@ -798,7 +1000,35 @@
     main.querySelectorAll("details").forEach((item, i) => { item.open = open[i]; });
   });
 
+  let listPosition;
   main.addEventListener("click", async event => {
+    const attachment = event.target.closest("[data-preview]");
+    if (attachment) return previewFile(Number(attachment.dataset.preview));
+    const font = event.target.closest("[data-font]");
+    if (font) {
+      readerSize += Number(font.dataset.font);
+      preference("homepage.readerSize", readerSize);
+      sizeReader();
+      return;
+    }
+    const link = event.target.closest('a[href^="#resources/"]');
+    if (link && $(".library")) {
+      listPosition = { y: window.scrollY, index: link.closest(".resource-item").dataset.index };
+    }
+    const email = event.target.closest(".copy-email");
+    if (email) {
+      const address = $(".mail span");
+      const result = email.querySelector("[role=status]");
+      try {
+        await navigator.clipboard.writeText(address.textContent);
+        result.textContent = t("Copied", "已复制");
+      } catch {
+        window.getSelection()?.selectAllChildren(address);
+        result.textContent = t("Selected", "已选中");
+      }
+      setTimeout(() => { result.textContent = ""; }, 1800);
+      return;
+    }
     const tab = event.target.closest("[data-news-filter]");
     if (tab) {
       newsFilter = tab.dataset.newsFilter;
@@ -830,9 +1060,12 @@
     setTimeout(() => { button.textContent = t("Copy", "复制"); }, 1700);
   });
   window.addEventListener("hashchange", () => {
+    const returning = $(".text-resource") && location.hash === "#resources" && listPosition;
+    if (!location.hash.startsWith("#resources/")) listPosition = null;
     render();
-    window.scrollTo(0, 0);
-    main.focus({ preventScroll: true });
+    const target = returning && main.querySelector(`.resource-item[data-index="${returning.index}"] h2 a`);
+    window.scrollTo(0, returning ? returning.y : 0);
+    (target || main).focus({ preventScroll: true });
   });
   window.addEventListener("scroll", progress, { passive: true });
   new ResizeObserver(progress).observe(main);
