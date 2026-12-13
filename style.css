@@ -490,6 +490,20 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
   font-variant-numeric: tabular-nums;
 }
 .news-meta span { color: var(--accent); }
+.pin-label, .news-meta .pin-label {
+  display: inline-flex;
+  align-items: center;
+  gap: .25em;
+  padding: .14em .48em;
+  border-radius: 4px;
+  color: var(--institution);
+  background: color-mix(in srgb, currentColor 9%, var(--surface));
+  font: 500 .78rem/1.45 var(--font-body);
+  white-space: nowrap;
+  vertical-align: .12em;
+}
+.is-pinned h2 .pin-label { margin-inline-end: .65em; }
+.news-post .news-meta { flex-wrap: wrap; }
 .news-item .news-meta { flex-direction: column; gap: 3px; padding-top: 2px; }
 .news-item h2, .resource-item h2 { font-size: 1.17rem; line-height: 1.42; border: 0; }
 .news-item a { color: var(--ink); }
