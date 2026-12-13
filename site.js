@@ -7,6 +7,7 @@
   const menu = $("#menu-toggle");
   const languageButton = $("#lang-toggle");
   const themeButton = $("#theme-toggle");
+  const copyrightNotice = $("#copyright-notice");
   const links = [...document.querySelectorAll("#navigation a")];
   const preview = window.__homepagePreview;
   const settings = profile.settings || {};
@@ -674,7 +675,14 @@
     main.innerHTML = isPost ? newsPost(post) : heading + page.render();
     if ($("#paper-search")) bindPaperSearch();
     if ($("#resource-search")) bindResourceSearch();
-    $("#copyright").textContent = `© ${new Date().getFullYear()} ${name}`;
+    const copyright = $("#copyright");
+    copyright.textContent = `© ${new Date().getFullYear()} ${name}` +
+      t(". All rights reserved.", "。保留所有权利。");
+    copyright.title = t("Copyright notice", "版权说明");
+    if (copyrightNotice) copyrightNotice.textContent = t(
+      `Unless otherwise noted, ${name} holds the copyright to the original content on this site. Third-party materials remain the property of their respective rights holders. The website template is licensed under the MIT License.`,
+      `除另有说明外，本站原创内容的版权归${name}所有。第三方资料的版权归各自权利人所有。网站模板代码采用 MIT 许可证。`
+    );
     const updated = new Date(`${profile.updated}-01T00:00:00Z`);
     const footerDate = $("footer time");
     footerDate.hidden = !profile.updated || Number.isNaN(updated.getTime());
@@ -689,6 +697,11 @@
   function closeMenu() {
     menu.setAttribute("aria-expanded", "false");
   }
+
+  $("#copyright-details")?.addEventListener("toggle", event => {
+    if (event.currentTarget.open) copyrightNotice.scrollIntoView({ block: "nearest" });
+    progress();
+  });
 
   menu.addEventListener("click", () => {
     menu.setAttribute("aria-expanded", menu.getAttribute("aria-expanded") !== "true");

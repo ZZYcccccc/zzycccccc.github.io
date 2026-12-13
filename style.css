@@ -247,6 +247,17 @@ footer {
 }
 [data-theme="dark"] footer { background: #121213; }
 footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding-block: 11px; }
+footer summary { color: inherit; font: inherit; padding-block: 5px; margin-block: -5px; }
+footer summary:focus-visible { outline-color: currentColor; }
+footer details > p {
+  margin-top: 7px;
+  padding: 10px 0 2px;
+  border-top: 1px solid #ffffff38;
+  border-radius: 0;
+  color: #d8d8dc;
+  background: transparent;
+  line-height: 1.7;
+}
 footer time { color: #c9c9cc; }
 
 /* Research, teaching and students */
