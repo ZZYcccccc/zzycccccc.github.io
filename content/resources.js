@@ -1,7 +1,7 @@
 const resourceCategories = {
-  "cv": {
-    "en": "CV",
-    "zh": "个人简历"
+  "category-edfa2d77-792a-4825-848a-776d78d13309": {
+    "zh": "联系方式",
+    "en": "Contact Information"
   }
 };
 
@@ -21,7 +21,7 @@ const resources = [
       "zh": "",
       "en": ""
     },
-    "category": "cv",
+    "category": "category-edfa2d77-792a-4825-848a-776d78d13309",
     "keywords": "",
     "pinned": true
   }
