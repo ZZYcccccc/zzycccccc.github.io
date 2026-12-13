@@ -4,7 +4,7 @@ const profile = {
     "zh": "张亦驰"
   },
   "company": {
-    "en": "Southern University of Science and Technology (SUSTech)",
+    "en": "Southern University of Science and Technology (SUSTech) ",
     "zh": "南方科技大学"
   },
   "position": {
@@ -29,7 +29,20 @@ const profile = {
   }
 };
 
-const education = [];
+const education = [
+  {
+    "start": "2025",
+    "end": "",
+    "institution": {
+      "zh": "南方科技大学",
+      "en": "Southern University of Science and Technology (SUSTech) "
+    },
+    "degree": {
+      "zh": "数学与应用数学",
+      "en": "B.S. in Mathematics and Applied Mathematics"
+    }
+  }
+];
 
 const experience = [];
 
