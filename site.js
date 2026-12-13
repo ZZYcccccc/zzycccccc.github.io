@@ -96,17 +96,33 @@
     return [start, until].filter(Boolean).join("–");
   }
 
+  function historyEntry(entry) {
+    const institution = `<strong>${local(entry.institution)}</strong>`;
+    const period = historyPeriod(entry);
+    const dates = period ? `<span class="period">${escape(period)}</span>` : "";
+    if (entry.position) {
+      return `<li>${institution}<span class="qualification">${local(entry.position)}</span>${dates}</li>`;
+    }
+
+    const place = local(entry.location).trim();
+    const minor = local(entry.minor).trim();
+    return `<li class="education-entry">
+      ${institution}
+      ${place || dates ? `<span class="education-meta">
+        ${place ? `<span class="education-location">${place}</span>` : ""}
+        ${dates}
+      </span>` : ""}
+      <span class="qualification">${local(entry.degree)}${minor
+        ? `<span class="education-minor">${t("Minor in ", "辅修")}${minor}</span>`
+        : ""}</span>
+    </li>`;
+  }
+
   function historySection(label, entries) {
     if (!entries.length) return "";
     return `<section class="history">
       <h2>${label}</h2>
-      <ul>${entries.map(entry => `
-        <li>
-          <strong>${local(entry.institution)}</strong>
-          <span class="qualification">${local(entry.degree || entry.position)}</span>
-          <span class="period">${escape(historyPeriod(entry))}</span>
-        </li>`).join("")}
-      </ul>
+      <ul>${entries.map(historyEntry).join("")}</ul>
     </section>`;
   }
 

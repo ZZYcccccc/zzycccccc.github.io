@@ -40,6 +40,14 @@ const education = [
     "degree": {
       "zh": "数学与应用数学",
       "en": "B.S. in Mathematics and Applied Mathematics"
+    },
+    "location": {
+      "zh": "深圳，中国",
+      "en": "Shenzhen, China"
+    },
+    "minor": {
+      "zh": "金融学",
+      "en": "Finance"
     }
   }
 ];
