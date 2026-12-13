@@ -7,6 +7,12 @@
   --tint: #f6f6f8;
   --accent: #b509ac;
   --school: #162d88;
+  --font-heading: Georgia, "Times New Roman", "Songti SC", STSong, "Noto Serif CJK SC", SimSun, serif;
+  --font-body: "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", Roboto, sans-serif;
+  --institution: #17375b;
+  --degree: #292e36;
+  --education-detail: #53657b;
+  --location: #666b74;
   --bar: 64px;
 }
 :root[data-theme="dark"] {
@@ -18,6 +24,10 @@
   --tint: #27272a;
   --accent: #64cee9;
   --school: #a7c7ff;
+  --institution: #c3d9f4;
+  --degree: #e3e5e9;
+  --education-detail: #b3c4d9;
+  --location: #b5b9c1;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -30,11 +40,12 @@ body {
   flex-direction: column;
   background: var(--surface);
   color: var(--ink);
-  font: 380 1.0625rem/1.62 Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font: 400 1.0625rem/1.62 var(--font-body);
   overflow-wrap: anywhere;
 }
 :lang(zh-CN) body { line-height: 1.9; }
 h1, h2, h3, h4, p, ul, pre { margin: 0; }
+h1, h2, h3, h4, .brand { font-family: var(--font-heading); font-weight: 700; }
 button, a, summary { -webkit-tap-highlight-color: transparent; }
 a { text-decoration: none; color: var(--accent); }
 a:hover { text-decoration: underline; text-underline-offset: 3px; }
@@ -84,7 +95,6 @@ nav a { color: inherit; }
 nav a:hover, nav a[aria-current] { text-decoration: none; color: var(--accent); }
 nav a[aria-current] { font-weight: 600; }
 .brand {
-  font-weight: 330;
   font-size: 1.3rem;
   margin-right: auto;
   padding-right: 16px;
@@ -112,12 +122,12 @@ nav button { justify-content: center; min-height: 44px; }
 
 /* Profile */
 main { flex: 1; padding-block: 58px 70px; outline: none !important; }
-h1 { font-weight: 340; line-height: 1.2; font-size: 2.65rem; letter-spacing: -.025em; }
-h1 strong { font-weight: 700; }
+h1 { line-height: 1.25; font-size: 2.125rem; }
+h1 strong, .brand strong { font-weight: inherit; }
 h1 span {
-  margin-left: .3em;
+  margin-left: .2em;
   color: var(--secondary);
-  font-weight: 380;
+  font-weight: 400;
   font-size: .53em;
   letter-spacing: .035em;
   display: inline-block;
@@ -171,7 +181,7 @@ h1 span:lang(en) { letter-spacing: 0; }
   padding-top: 28px;
 }
 .profile-history .history { margin: 0; }
-.history h2 { font-size: 1.34rem; }
+.history h2 { font-size: 1.4375rem; padding-bottom: 9px; }
 .history ul { padding: 0; list-style: none; }
 .history li {
   display: grid;
@@ -187,14 +197,39 @@ h1 span:lang(en) { letter-spacing: 0; }
 .history .qualification { font-size: .96rem; color: var(--secondary); }
 .history .education-entry {
   grid-template-columns: minmax(0, 1fr) fit-content(34%);
-  gap: 3px 24px;
+  gap: 6px 24px;
+  margin-top: 18px;
 }
-.education-entry strong { grid-column: 1; text-wrap: pretty; }
-.education-meta { display: contents; color: var(--secondary); font-size: .9rem; }
+.education-entry strong {
+  grid-area: 1 / 1;
+  font: 700 1.1875rem/1.4 var(--font-heading);
+  color: var(--institution);
+  text-wrap: balance;
+}
+.education-entry .qualification {
+  grid-area: 2 / 1;
+  color: var(--degree);
+  font-size: 1rem;
+  font-weight: 500;
+  text-wrap: pretty;
+}
+.education-minor {
+  display: block;
+  margin-top: 4px;
+  color: var(--education-detail);
+  font-size: .875rem;
+  font-weight: 400;
+}
+/* Dates align with the school. A lone location takes the same slot. */
+.education-meta { display: contents; }
 .education-meta > span { grid-column: 2; text-align: end; }
-.education-entry .qualification { grid-area: 2 / 1; }
-.education-minor { display: inline-block; }
-.education-minor::before { content: "·"; margin-inline: .55em; }
+.education-meta .period {
+  grid-row: 1;
+  color: var(--education-detail);
+  font-size: .875rem;
+  font-weight: 500;
+}
+.education-location { color: var(--location); font-size: .8125rem; }
 .social-links {
   display: flex;
   flex-wrap: wrap;
@@ -243,7 +278,7 @@ footer {
   width: 100%;
   color: #e8e8ea;
   background: #1c1c1e;
-  font: 360 .81rem/1.5 Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font: 400 .81rem/1.5 var(--font-body);
 }
 [data-theme="dark"] footer { background: #121213; }
 footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; padding-block: 11px; }
@@ -288,7 +323,7 @@ footer time { color: #c9c9cc; }
   background: var(--surface);
   border: 1px solid #cfcfd4;
   border-radius: 5px;
-  font: 400 .96rem/1.4 Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+  font: 400 .96rem/1.4 var(--font-body);
 }
 [data-theme="dark"] .filter-fields > * { border-color: #54545b; }
 .search-box {
@@ -344,8 +379,8 @@ footer time { color: #c9c9cc; }
 .paper-filters:has(#reset-search:not([hidden])) + .publication-group { margin-top: 14px; }
 .empty { margin-top: 32px; color: var(--secondary); }
 section { margin-top: 38px; }
-h2 { font-size: 1.45rem; font-weight: 430; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
-h3 { font-size: 1.14rem; font-weight: 530; line-height: 1.4; margin-bottom: 4px; }
+h2 { font-size: 1.45rem; line-height: 1.35; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
+h3 { font-size: 1.14rem; line-height: 1.4; margin-bottom: 4px; }
 section article { font-size: 1rem; margin: 24px 0; }
 .muted, h3 span { color: var(--secondary); }
 h3 span { font-size: .92rem; font-weight: 400; margin-left: .5em; white-space: nowrap; }
@@ -394,12 +429,13 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .86rem; }
 }
 .paper-year h3 {
   color: var(--secondary);
+  font-family: var(--font-body);
   font-weight: 400;
   font-variant-numeric: tabular-nums;
 }
 .paper { margin: 0; line-height: 1.55; }
 .paper:not([hidden]) ~ .paper { margin-top: 26px; }
-.paper h4 { margin-bottom: 5px; font-size: 1.14rem; line-height: 1.4; font-weight: 550; }
+.paper h4 { margin-bottom: 5px; font-size: 1.14rem; line-height: 1.4; }
 .paper strong { font-weight: 570; }
 .paper:lang(zh-CN) cite { font-style: normal; }
 .paper .actions { margin-top: 10px; gap: 8px; }
@@ -455,13 +491,13 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
 }
 .news-meta span { color: var(--accent); }
 .news-item .news-meta { flex-direction: column; gap: 3px; padding-top: 2px; }
-.news-item h2, .resource-item h2 { font-weight: 530; font-size: 1.17rem; line-height: 1.42; border: 0; }
+.news-item h2, .resource-item h2 { font-size: 1.17rem; line-height: 1.42; border: 0; }
 .news-item a { color: var(--ink); }
 .news-item a:hover { color: var(--accent); }
 .news-item p, .resource-item p { color: var(--secondary); }
 .news-back { display: inline-block; margin-bottom: 24px; font-size: .95rem; }
 .news-post { max-width: 43rem; }
-.news-post h1 { font-weight: 470; line-height: 1.3; font-size: 2.12rem; text-wrap: balance; }
+.news-post h1 { line-height: 1.3; text-wrap: balance; }
 .news-post .news-meta { margin: 13px 0 26px; }
 .news-post p { margin-block: 1em; white-space: pre-line; }
 .resource-list { margin-top: 26px; border-top: 1px solid var(--line); }
@@ -511,7 +547,7 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
   #menu-toggle[aria-expanded="true"] + #navigation { display: grid; gap: 0; }
   .tools { gap: 11px; }
   main { padding-block: 32px 70px; }
-  h1 { font-size: 2.08rem; }
+  h1 { font-size: 1.875rem; }
   h1 span { margin-left: .15em; font-size: .51em; }
   .profile {
     grid-template-columns: minmax(0, 1fr) 27%;
@@ -528,12 +564,17 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
   .history li { grid-template-columns: minmax(0, 1fr) auto; }
   .history .period { grid-area: 1 / 2; }
   .history .qualification { grid-column: 1 / -1; }
-  .history .education-entry { grid-template-columns: minmax(0, 1fr); gap: 4px; }
-  .education-meta { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; }
+  .history .education-entry { grid-template-columns: minmax(0, 1fr); }
+  .education-meta {
+    grid-area: 3 / 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 2px 12px;
+    margin-top: 6px;
+  }
   .education-meta > span { text-align: start; }
-  .education-entry .qualification { grid-area: auto; }
-  .education-minor { display: block; }
-  .education-minor::before { content: none; }
   .social-links { margin-top: 0; }
   .news-item { grid-template-columns: 1fr; gap: 6px; padding-block: 20px; }
   .news-item .news-meta { flex-direction: row; gap: 12px; }
@@ -572,7 +613,7 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
 
 @media (max-width: 380px) {
   .wrap { width: calc(100% - 32px); }
-  h1 { font-size: 1.78rem; }
+  h1 { font-size: 1.6875rem; }
   .contacts { font-size: .8rem; }
   .contacts a, .contacts span { gap: 4px; }
   footer { font-size: .7rem; }
