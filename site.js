@@ -263,9 +263,10 @@
     working: { en: "Working Papers", zh: "工作论文" }
   };
   const paperFilters = { query: "", year: "", status: "" };
-  const resourceFilters = { query: "", category: "", format: "" };
+  const tagLabels = typeof resourceTags === "undefined" ? {} : resourceTags || {};
+  const resourceFilters = { query: "", category: "", format: "", tags: [], tagMode: "all" };
 
-  function searchControls(type, label, placeholder, selects) {
+  function searchControls(type, label, placeholder, selects, extra = "") {
     return `
       <form class="${type}-filters" role="search" aria-label="${label}">
         <div class="filter-fields">
@@ -279,6 +280,7 @@
           </div>
           ${selects}
         </div>
+        ${extra}
         <div class="filter-feedback">
           <span role="status" aria-live="polite"></span>
           <button id="reset-search" type="button" hidden>${t("Reset filters", "重置筛选")}</button>
@@ -320,7 +322,7 @@
     if (!terms.length) return;
     const literals = terms.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     const pattern = new RegExp(literals.sort((a, b) => b.length - a.length).join("|"), "gi");
-    for (const el of main.querySelectorAll(".publication-group :is(h2,h3,h4,p), .resource-item :is(h2,p,small)")) {
+    for (const el of main.querySelectorAll(".publication-group :is(h2,h3,h4,p), .resource-item :is(h2,p,small,[data-tag])")) {
       if (el.closest("[hidden]")) continue;
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
       const nodes = [];
@@ -341,10 +343,10 @@
   }
 
   // The two search forms have independent state and share matching and reset behavior.
-  function bindSearch(filters, rows, updateResults) {
+  function bindSearch(filters, rows, updateResults, getExtraFilter) {
     const form = $('main form[role="search"]');
     const input = form.querySelector('input[type="search"]');
-    const selects = [...form.querySelectorAll("select")];
+    const selects = [...form.querySelectorAll(".filter-fields select")];
     const reset = $("#reset-search");
     const clear = $("#clear-search");
     const feedback = form.querySelector('[role="status"]');
@@ -355,11 +357,12 @@
       filters.query = input.value;
       for (const select of selects) filters[select.name] = select.value;
       const terms = filters.query.toLowerCase().split(/\s+/).filter(Boolean);
-      const active = Boolean(terms.length || selects.some(select => select.value));
+      const extra = getExtraFilter?.();
+      const active = Boolean(terms.length || extra || selects.some(select => select.value));
       let count = 0;
       for (const row of rows) {
         const matches = selects.every(({ name, value }) => !value || row[name] === value)
-          && terms.every(term => row.text.includes(term));
+          && terms.every(term => row.text.includes(term)) && (!extra || extra(row));
         row.el.hidden = !matches;
         if (matches) count++;
       }
@@ -382,6 +385,7 @@
       input.focus();
     });
     apply();
+    return apply;
   }
 
   function bindPaperSearch() {
@@ -583,7 +587,101 @@
     const extension = name.lastIndexOf(".");
     const format = extension > 0 ? name.slice(extension + 1).toUpperCase() : "";
     const category = Object.hasOwn(resourceCategories, item.category) ? item.category : "other";
-    return { item, index, file, name, category, format };
+    const tags = Array.isArray(item.tags) ? [...new Set(item.tags)].filter(key =>
+      hasText(key) && Object.hasOwn(tagLabels, key) && hasText(translated(tagLabels[key]))) : [];
+    return { item, index, file, name, category, format, tags };
+  }
+
+  function categoryIcon(key) {
+    const icon = resourceCategories[key]?.icon;
+    return hasText(icon) ? escape(icon.trim()) : "";
+  }
+
+  function categoryLabel(key) {
+    const icon = categoryIcon(key);
+    return (icon ? `<span class="category-icon" aria-hidden="true">${icon}</span> ` : "") + local(resourceCategories[key]);
+  }
+
+  function tagButtons(tags) {
+    if (!tags.length) return "";
+    return `<div class="resource-tags" role="group" aria-label="${t("Filter by tags", "按标签筛选")}">
+      ${tags.map(key => `<button type="button" data-tag="${escape(key)}" aria-pressed="${resourceFilters.tags.includes(key)}"
+        dir="auto">#${local(tagLabels[key]).replace(/^#/, "")}</button>`).join("")}
+    </div>`;
+  }
+
+  function tagControls(entries) {
+    const used = new Set(entries.flatMap(entry => entry.tags));
+    if (!used.size) return "";
+    return `<div class="tag-filters">
+      ${tagButtons(Object.keys(tagLabels).filter(key => used.has(key)))}
+      <select id="resource-tag-mode" aria-label="${t("Match selected tags", "标签匹配方式")}" hidden>
+        <option value="all">${t("Match all", "同时包含")}</option>
+        <option value="any">${t("Match any", "包含任一")}</option>
+      </select>
+      <button type="button" id="clear-tags" hidden>${t("Clear tags", "清除标签")}</button>
+    </div>`;
+  }
+
+  function toggleTag(key) {
+    const { tags } = resourceFilters;
+    const index = tags.indexOf(key);
+    if (index < 0) tags.push(key);
+    else tags.splice(index, 1);
+    if (!tags.length) resourceFilters.tagMode = "all";
+  }
+
+  function tagFilter() {
+    const { tags, tagMode } = resourceFilters;
+    if (!tags.length) return;
+    return row => tagMode === "any"
+      ? tags.some(key => row.tags.includes(key))
+      : tags.every(key => row.tags.includes(key));
+  }
+
+  function bindTagControls(apply) {
+    const mode = $("#resource-tag-mode");
+    if (!mode) return;
+    const clear = $("#clear-tags");
+    const { tags } = resourceFilters;
+    const library = $(".library");
+    function refresh() {
+      mode.hidden = tags.length < 2;
+      mode.value = resourceFilters.tagMode;
+      clear.hidden = !tags.length;
+      for (const button of library.querySelectorAll("[data-tag]")) {
+        button.setAttribute("aria-pressed", String(tags.includes(button.dataset.tag)));
+      }
+    }
+    function reset() {
+      tags.length = 0;
+      resourceFilters.tagMode = "all";
+      refresh();
+    }
+    mode.form.addEventListener("reset", reset);
+    clear.addEventListener("click", () => {
+      reset();
+      apply();
+      $(".tag-filters [data-tag]").focus();
+    });
+    mode.addEventListener("change", () => {
+      resourceFilters.tagMode = mode.value;
+      apply();
+    });
+    library.addEventListener("click", event => {
+      const button = event.target.closest("[data-tag]");
+      if (!button) return;
+      toggleTag(button.dataset.tag);
+      refresh();
+      apply();
+      if (button.closest(".resource-item")) {
+        const controls = $(".tag-filters");
+        const target = [...controls.querySelectorAll("[data-tag]")].find(el => el.dataset.tag === button.dataset.tag);
+        target.focus({ preventScroll: true });
+        target.scrollIntoView({ block: "nearest" });
+      }
+    });
+    refresh();
   }
 
   const chevron = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>`;
@@ -597,28 +695,29 @@
     const categories = [
       { key: "", name: t("All resources", "全部资源"), count: entries.length },
       ...Object.entries(resourceCategories).filter(([key]) => counts.has(key))
-        .map(([key, label]) => ({ key, name: local(label), count: counts.get(key) }))
+        .map(([key, label]) => ({ key, icon: categoryIcon(key), name: local(label), count: counts.get(key) }))
     ];
     const formats = [...new Set(entries.map(entry => entry.format).filter(Boolean))].sort();
     const label = t("Categories", "资源分类");
     const sidebar = `<aside class="library-sidebar" aria-label="${label}">
       <h2>${label}</h2>
-      ${categories.map(({ key, name, count }) => `
+      ${categories.map(({ key, icon, name, count }) => `
         <button type="button" data-category="${escape(key)}" aria-pressed="false">
-          ${key ? folderIcon : allIcon}<span>${name}</span><small>${count}</small>
+          ${icon ? `<span class="category-icon" aria-hidden="true">${icon}</span>` : key ? folderIcon : allIcon}
+          <span>${name}</span><small>${count}</small>
         </button>`).join("")}
     </aside>`;
     const controls = searchControls("resource", t("Search resources", "搜索资源"),
       t("Search resources…", "搜索名称、正文或关键词…"), `
         <select id="resource-category" name="category" aria-label="${label}">
-          ${categories.map(({ key, name, count }) =>
-            `<option value="${escape(key)}">${name} (${count})</option>`).join("")}
+          ${categories.map(({ key, icon, name, count }) =>
+            `<option value="${escape(key)}">${icon ? icon + " " : ""}${name} (${count})</option>`).join("")}
         </select>
         ${formats.length ? `
           <select id="resource-format" name="format" ${formats.length === 1 ? "data-single" : ""} aria-label="${t("File format", "文件格式")}">
             <option value="">${t("All formats", "全部格式")}</option>
             ${formats.map(format => `<option>${escape(format)}</option>`).join("")}
-          </select>` : ""}`);
+          </select>` : ""}`, tagControls(entries));
     return { sidebar, controls };
   }
 
@@ -636,20 +735,22 @@
       });
     }
     const rows = [...main.querySelectorAll(".resource-item")].map(el => {
-      const { item, name, category, format } = resourceDetails(resources[el.dataset.index]);
+      const { item, name, category, format, tags } = resourceDetails(resources[el.dataset.index]);
+      const labels = tags.flatMap(key => [tagLabels[key].en, tagLabels[key].zh]).filter(hasText);
       const text = [name, item.title?.en, item.title?.zh, item.description?.en, item.description?.zh,
-        item.text?.en, item.text?.zh, format,
+        item.text?.en, item.text?.zh, format, ...labels.map(label => "#" + label),
         item.keywords, ...Object.values(resourceCategories[category] || {})].join(" ").toLowerCase();
-      return { el, category, format, text };
+      return { el, category, format, text, tags };
     });
-    bindSearch(resourceFilters, rows, (count, active, terms) => {
+    const apply = bindSearch(resourceFilters, rows, (count, active, terms) => {
       for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.category === select.value));
       $(".resource-list").hidden = !count;
       highlightMatches(terms);
       if (!count) return t("No matching resources. Try another keyword or filter.",
         "没有找到匹配的资源，请换个关键词或调整筛选条件。");
       return active ? t(`Showing ${count} of ${rows.length} resources`, `共 ${rows.length} 份，匹配 ${count} 份`) : "";
-    });
+    }, tagFilter);
+    bindTagControls(apply);
   }
 
   function textDownload(index, title) {
@@ -681,9 +782,9 @@
   function textResource(item) {
     const back = `<a class="resource-back" href="#resources">${chevron}${t("Resources", "返回资源")}</a>`;
     if (!item) return `${back}<h1>${t("Resource not found", "未找到资料")}</h1>`;
-    const { index, category } = resourceDetails(item, resources.indexOf(item));
+    const { index, category, tags } = resourceDetails(item, resources.indexOf(item));
     const title = local(item.title) || t("Untitled resource", "未命名资源");
-    const label = local(resourceCategories[category]);
+    const label = categoryLabel(category);
     const meta = pinLabel(item) + (label === title ? "" : label);
     const locale = hasText(item.text?.[language]) ? root.lang : t("zh-CN", "en");
     return `<article class="text-resource">
@@ -699,6 +800,7 @@
       <header>
         <h1>${title}</h1>
         ${meta ? `<div class="reader-meta">${meta}</div>` : ""}
+        ${tagButtons(tags)}
       </header>
       <div class="text-body" dir="auto" lang="${locale}"></div>
     </article>`;
@@ -740,12 +842,12 @@
   }
 
   function resourceRow(entry) {
-    const { item, index, name, category, format } = entry;
+    const { item, index, name, category, format, tags } = entry;
     const read = item.kind === "text" ? "#resources/" + encodeURIComponent(item.id) : "";
     const description = translated(item.description) || (read && textExcerpt(item));
     const title = escape(translated(item.title) || name || t("Untitled resource", "未命名资源"));
-    const categoryLabel = local(resourceCategories[category]);
-    const info = [categoryLabel !== title && categoryLabel, read ? t("Text", "纯文本") : escape(format),
+    const label = categoryLabel(category);
+    const info = [label !== title && label, read ? t("Text", "纯文本") : escape(format),
       fileSize(item.bytes)].filter(Boolean).join(" · ");
     const previewable = previewType(entry);
     const link = read ? `<a href="${read}">${title}</a>` :
@@ -760,6 +862,7 @@
           <h2>${pinLabel(item)}${link}</h2>
           ${description ? `<p>${escape(description)}</p>` : ""}
           ${info ? `<small>${info}</small>` : ""}
+          ${tagButtons(tags)}
         </div>
         <div class="text-actions">${action}${download}</div>
       </article>`;
@@ -1002,6 +1105,13 @@
 
   let listPosition;
   main.addEventListener("click", async event => {
+    const tag = event.target.closest(".text-resource [data-tag]");
+    if (tag) {
+      toggleTag(tag.dataset.tag);
+      listPosition = null;
+      location.hash = "resources";
+      return;
+    }
     const attachment = event.target.closest("[data-preview]");
     if (attachment) return previewFile(Number(attachment.dataset.preview));
     const font = event.target.closest("[data-font]");
