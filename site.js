@@ -286,6 +286,7 @@
   const paperFilters = { query: "", year: "", status: "" };
   const tagLabels = typeof resourceTags === "undefined" ? {} : resourceTags || {};
   const resourceFilters = { query: "", category: "", format: "", tags: [], tagMode: "all", sort: "" };
+  let resourceView = preference("homepage.resourceView") === "cards" ? "cards" : "list";
 
   function searchControls(type, label, placeholder, selects, extra = "") {
     return `
@@ -304,7 +305,8 @@
         ${extra}
         <div class="filter-feedback">
           <span role="status" aria-live="polite"></span>
-          <button id="reset-search" type="button" hidden>${t("Reset filters", "重置筛选")}</button>
+          ${type === "resource" ? `<button id="reset-search" data-resource-reset type="button" hidden>${t("Clear all filters", "清空全部筛选")}</button>`
+            : `<button id="reset-search" type="button" hidden>${t("Reset filters", "重置筛选")}</button>`}
         </div>
       </form>`;
   }
@@ -377,7 +379,7 @@
     function apply() {
       filters.query = input.value;
       for (const select of selects) filters[select.name] = select.value;
-      const terms = filters.query.toLowerCase().split(/\s+/).filter(Boolean);
+      const terms = [...new Set(filters.query.toLowerCase().split(/\s+/).filter(Boolean))];
       const extra = getExtraFilter?.();
       const active = Boolean(terms.length || extra || selects.some(select => select.value));
       let count = 0;
@@ -769,7 +771,8 @@
         .map(([key, label]) => ({ key, icon: categoryIcon(key), name: local(label), count: counts.get(key) }))
     ];
     const label = t("Categories", "资源分类");
-    const sidebar = `<aside class="library-sidebar" aria-label="${label}">
+    const compact = entries.length <= 3 || counts.size === 1;
+    const sidebar = compact ? "" : `<aside class="library-sidebar" aria-label="${label}">
       <h2>${label}</h2>
       ${categories.map(({ key, icon, name, count }) => `
         <button type="button" data-category="${escape(key)}" aria-pressed="false">
@@ -779,25 +782,41 @@
     </aside>`;
     const controls = searchControls("resource", t("Search resources", "搜索资源"),
       t("Search resources…", "搜索名称、正文或关键词…"), `
-        <select id="resource-category" name="category" aria-label="${label}">
+        <select id="resource-category" name="category" aria-label="${label}" ${counts.size === 1 ? "hidden" : ""}>
           ${categories.map(({ key, icon, name, count }) =>
             `<option value="${escape(key)}">${icon ? icon + " " : ""}${name} (${count})</option>`).join("")}
         </select>
-        ${formatPicker(entries)}`, tagControls(entries));
+        ${formatPicker(entries)}`, tagControls(entries) +
+        (counts.size === 1 ? `<div class="single-category">${folderIcon}<span>${categories[1].name}</span>
+          <span>${entries.length}</span></div>` : ""));
     return { sidebar, controls };
   }
 
   function resourceOrder() {
-    return `<label class="resource-order">
+    const views = [
+      ["list", t("List view", "列表视图"), "M4 5h.1M4 12h.1M4 19h.1M9 5h12M9 12h12M9 19h12"],
+      ["cards", t("Card view", "卡片视图"), "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"]
+    ];
+    return `<div class="library-tools">
+      <div class="view-switch" role="group" aria-label="${t("Resource view", "资源视图")}">
+        ${views.map(([value, label, path]) => `<button type="button" data-resource-view="${value}" title="${label}"
+          aria-label="${label}" aria-pressed="${resourceView === value}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`).join("")}
+      </div>
+      <label class="resource-order">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></svg>
       <select id="resource-sort" aria-label="${t("Sort resources", "资源排序")}">
         <option value="">${t("Default order", "默认排序")}</option>
+        <option value="name-asc">${t("Name A–Z", "名称升序")}</option>
+        <option value="name-desc">${t("Name Z–A", "名称降序")}</option>
         <option value="updated-desc">${t("Recently updated", "最近更新")}</option>
         <option value="updated-asc">${t("Updated earliest", "最早更新")}</option>
         <option value="created-desc">${t("Recently created", "最近创建")}</option>
         <option value="created-asc">${t("Created earliest", "最早创建")}</option>
+        <option value="size-desc">${t("Largest files first", "文件从大到小")}</option>
+        <option value="size-asc">${t("Smallest files first", "文件从小到大")}</option>
       </select>
-    </label>`;
+    </label></div>`;
   }
 
   function bindResourceOrder() {
@@ -805,23 +824,56 @@
     const list = $(".resource-list");
     // Keep the initial pinned order for reset and stable ties. Moving the
     // existing nodes preserves search highlights, filters and resource IDs.
-    const original = [...list.children];
+    const choices = main.querySelectorAll("[data-resource-view]");
+    for (const button of choices) {
+      button.addEventListener("click", () => {
+        resourceView = button.dataset.resourceView;
+        list.dataset.view = resourceView;
+        preference("homepage.resourceView", resourceView);
+        for (const choice of choices) choice.setAttribute("aria-pressed", String(choice === button));
+      });
+    }
+    const original = [...list.children].map(el => ({
+      el, item: resources[el.dataset.index], name: el.querySelector("h2 a").textContent
+    }));
     function sort() {
       resourceFilters.sort = picker.value;
-      const [field, direction] = picker.value.split("-");
-      if (!field) return list.replaceChildren(...original);
-      const key = field === "created" ? "createdAt" : "updatedAt";
-      const rows = original.map(el => ({ el, time: Date.parse(resources[el.dataset.index][key]) }));
-      rows.sort((a, b) => {
-        if (Number.isNaN(a.time)) return Number.isNaN(b.time) ? 0 : 1;
-        if (Number.isNaN(b.time)) return -1;
-        return direction === "asc" ? a.time - b.time : b.time - a.time;
-      });
+      const rows = resourceTypes.sortRows(original, picker.value, language);
       list.replaceChildren(...rows.map(row => row.el));
+      picker.title = picker.selectedOptions[0].textContent;
     }
     picker.value = resourceFilters.sort;
-    if (picker.value) sort();
+    sort();
     picker.addEventListener("change", sort);
+  }
+
+  // A hit in the full article, another language or an alias might be missing
+  // from the short row. Show the matching context as text, never as HTML.
+  function showSearchContext(rows, terms) {
+    for (const row of rows) {
+      row.el.querySelector(".match-context")?.remove();
+      if (row.el.hidden || !terms.length) continue;
+      const copy = row.el.querySelector(".resource-copy");
+      let visible = copy.textContent.toLowerCase();
+      const excerpts = [];
+      for (const term of terms) {
+        if (visible.includes(term)) continue;
+        const field = row.fields.find(value => value.toLowerCase().includes(term));
+        if (!field) continue;
+        const index = field.toLowerCase().indexOf(term);
+        const start = Math.max(0, index - 30);
+        const end = index + term.length + 52;
+        const excerpt = (start ? "…" : "") + field.slice(start, end).replace(/\s+/g, " ") + (end < field.length ? "…" : "");
+        visible += " " + excerpt.toLowerCase();
+        excerpts.push(excerpt);
+      }
+      if (!excerpts.length) continue;
+      const context = document.createElement("p");
+      context.className = "match-context";
+      context.dir = "auto";
+      context.textContent = excerpts.join(" · ");
+      copy.querySelector("small").before(context);
+    }
   }
 
   function bindResourceSearch() {
@@ -840,18 +892,26 @@
     const rows = [...main.querySelectorAll(".resource-item")].map(el => {
       const { item, name, category, type, format, tags, url } = resourceDetails(resources[el.dataset.index]);
       const labels = tags.flatMap(key => [tagLabels[key].en, tagLabels[key].zh]).filter(hasText);
-      const text = [name, item.title?.en, item.title?.zh, item.description?.en, item.description?.zh,
+      const fields = [name, item.title?.en, item.title?.zh, item.description?.en, item.description?.zh,
         item.text?.en, item.text?.zh, format, type, typeNames[type].en, typeNames[type].zh, url?.href, url && item.url,
         ...labels.map(label => "#" + label),
-        item.keywords, item.version, ...Object.values(resourceCategories[category] || {})].join(" ").toLowerCase();
-      return { el, category, format: [format, "type:" + type], text, tags };
+        item.keywords, item.version, ...Object.values(resourceCategories[category] || {})].filter(hasText);
+      return { el, category, format: [format, "type:" + type], text: fields.join(" ").toLowerCase(), fields, tags };
     });
     const apply = bindSearch(resourceFilters, rows, (count, active, terms) => {
       for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.category === select.value));
       $(".resource-list").hidden = !count;
+      const feedback = $(".filter-feedback");
+      feedback.classList.toggle("no-matches", !count);
+      showSearchContext(rows, terms);
       highlightMatches(terms);
-      if (!count) return t("No matching resources. Try another keyword or filter.",
-        "没有找到匹配的资源，请换个关键词或调整筛选条件。");
+      if (!count) {
+        const multiple = resourceFilters.tags.length > 1 && resourceFilters.tagMode === "all";
+        const hint = multiple ? t("Try matching any of the selected tags.", "试试把标签匹配方式改为「包含任一」。")
+          : terms.length ? t("Try a shorter keyword or clear the filters.", "试试更短的关键词，或清空筛选条件。")
+          : t("Try removing a filter to see more resources.", "试试减少分类、类型或标签限制。");
+        return t("No matching resources", "没有找到匹配的资源") + "\n" + hint;
+      }
       return active ? t(`Showing ${count} of ${rows.length} resources`, `共 ${rows.length} 份，匹配 ${count} 份`) : "";
     }, tagFilter);
     bindTagControls(apply);
@@ -1047,24 +1107,8 @@
       aria-label="${label} · ${title}">${downloadIcon}<span>${label}</span></a>`;
   }
 
-  const resourceGlyphs = {
-    link: "M9 15l6-6M7 10l-2 2a5 5 0 1 0 7 7l2-2m-4-10 2-2a5 5 0 0 1 7 7l-2 2",
-    text: "M4 5h16M4 10h16M4 15h16M4 20h10",
-    markdown: "M4 18V6l4 6 4-6v12m6-12v12m-3-3 3 3 3-3",
-    image: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 17l6-6 4 4 3-3 5 5M16 8a1 1 0 1 0-2 0 1 1 0 1 0 2 0",
-    audio: "M3 10v4m4-9v14m5-17v20m5-16v12m4-8v4",
-    video: "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M10 8l6 4-6 4z",
-    code: "M7 6l-5 6 5 6m10-12 5 6-5 6M14 4l-4 16",
-    archive: "M3 4h18v4H3zM5 8v12h14V8M10 12h4",
-    table: "M3 4h18v16H3zM3 9h18M3 15h18M10 9v11"
-  };
-
   function resourceIcon(type) {
-    const page = "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6";
-    const lines = type === "pdf" ? "M8 16h8m-4-6v6m-3-3 3 3 3-3" : "M8 12h8M8 16h6";
-    return `<span class="file-icon ${type}"><svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="${resourceGlyphs[type] || page + lines}"/>
-    </svg></span>`;
+    return `<span class="file-icon ${type}">${resourceTypes.icon(type)}</span>`;
   }
 
   function shareControls(index) {
@@ -1089,8 +1133,8 @@
     const label = categoryLabel(category);
     const kind = type === "link" ? escape(name) : text || type === "markdown" || !format ? local(typeNames[type]) : escape(format);
     const updated = !detail && resourceTime(item.updatedAt, "updated");
-    const info = [label !== title && label, kind, fileSize(item.bytes), !detail && versionBadge(item),
-      updated && `<span class="update-label">${t("Updated", "更新于")} ${updated}</span>`].filter(Boolean).join(" · ");
+    const info = [label !== title && label, kind, fileSize(item.bytes), !detail && versionBadge(item)].filter(Boolean).join(" · ")
+      + (updated ? `<span class="date-separator"> · </span><span class="update-label">${t("Updated", "更新于")} ${updated}</span>` : "");
     const read = escape(routeAddress(routeFor(item)));
     const detailLink = `data-resource-detail="${index}" href="${read}"`;
     const link = `<a ${detailLink}>${title}</a>`;
@@ -1127,8 +1171,8 @@
     if (!resources.length) return `<p class="empty">${t("No resources yet.", "暂无资源。")}</p>`;
     const entries = resources.map(resourceDetails).sort((a, b) => pinnedFirst(a.item, b.item));
     const { sidebar, controls } = resourceControls(entries);
-    return `<div class="library">${sidebar}<div class="library-content">${controls}
-      <div class="resource-list">${entries.map(entry => resourceRow(entry)).join("")}</div>
+    return `<div class="library${sidebar ? "" : " compact"}${entries.length === 1 ? " single" : ""}">${sidebar}<div class="library-content">${controls}
+      <div class="resource-list" data-view="${resourceView}">${entries.map(entry => resourceRow(entry)).join("")}</div>
     </div></div>`;
   }
 
@@ -1285,8 +1329,11 @@
 
   function saveView(link) {
     const { route } = currentVisit;
+    const anchor = route === "resources" && link?.closest("[data-resource-detail]");
     currentVisit.view = {
       y: window.scrollY,
+      anchor: anchor && { index: anchor.dataset.resourceDetail, read: anchor.classList.contains("resource-read"),
+        top: anchor.getBoundingClientRect().top, height: window.innerHeight },
       focus: link && main.contains(link) ? [...main.querySelectorAll('a[href^="#"], a[data-resource-detail]')].indexOf(link) : -1,
       open: [...main.querySelectorAll("details")].map(el => el.open),
       papers: route === "research" && { ...paperFilters },
@@ -1307,8 +1354,19 @@
     render();
     if (initial) return;
     if (view) main.querySelectorAll("details").forEach((el, i) => { el.open = view.open[i]; });
-    const focus = view?.focus >= 0 && main.querySelectorAll('a[href^="#"], a[data-resource-detail]')[view.focus];
-    window.scrollTo(0, view?.y || 0);
+    const focus = view?.anchor
+      ? main.querySelector(`${view.anchor.read ? ".resource-read" : "h2 a"}[data-resource-detail="${view.anchor.index}"]`)
+      : view?.focus >= 0 && main.querySelectorAll('a[href^="#"], a[data-resource-detail]')[view.focus];
+    // A rotation, language change or style switch can change the number of
+    // cards per row. Keep the opened link at its former place in the viewport.
+    let y = view?.y || 0;
+    if (view?.anchor && focus && !focus.closest("[hidden]")) {
+      const previous = view.anchor.top;
+      const top = view.anchor.height === window.innerHeight ? previous
+        : Math.max($(".topbar").offsetHeight + 12, Math.min(previous, window.innerHeight - 72));
+      y = window.scrollY + focus.getBoundingClientRect().top - top;
+    }
+    window.scrollTo(0, y);
     (focus || main).focus({ preventScroll: true });
   }
 
@@ -1478,6 +1536,8 @@
     const link = event.target.closest('a[href^="#"]:not([target]):not([download])');
     if (!link) return;
     event.preventDefault();
+    if (link.hash === "#resources" && currentVisit.route.startsWith("resources/") &&
+        currentVisit.previous?.route === "resources") return goBack();
     navigate(link.getAttribute("href").slice(1), link);
   });
   document.addEventListener("keydown", event => {

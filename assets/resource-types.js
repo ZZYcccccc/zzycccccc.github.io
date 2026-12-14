@@ -32,6 +32,47 @@ const resourceTypes = (() => {
     return metadata("file");
   }
 
+  // The editor and the visitor library both supply rows in their default
+  // (pinned, then manual) order. Keep that order for ties and missing values.
+  function sortRows(rows, order, locale) {
+    const [field, direction] = order.split("-");
+    const sign = direction === "asc" ? 1 : -1;
+    const sorted = rows.slice();
+    if (field === "name") {
+      const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
+      return sorted.sort((a, b) => sign * collator.compare(a.name, b.name));
+    }
+    const key = { created: "createdAt", updated: "updatedAt", createdAt: "createdAt", updatedAt: "updatedAt" }[field];
+    if (!key && field !== "size") return sorted;
+    const value = ({ item }) => key ? Date.parse(item[key])
+      : item.kind === "text" || item.kind === "link" ? undefined : item.bytes;
+    return sorted.map(row => ({ row, n: value(row) })).sort((a, b) => {
+      if (!Number.isFinite(a.n)) return Number.isFinite(b.n) ? 1 : 0;
+      if (!Number.isFinite(b.n)) return -1;
+      return sign * (a.n - b.n);
+    }).map(entry => entry.row);
+  }
+
+  const resourceGlyphs = {
+    link: "M9 15l6-6M7 10l-2 2a5 5 0 1 0 7 7l2-2m-4-10 2-2a5 5 0 0 1 7 7l-2 2",
+    text: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM7 8h10M7 12h10M7 16h6",
+    markdown: "M4 18V6l4 6 4-6v12m6-12v12m-3-3 3 3 3-3",
+    image: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 17l6-6 4 4 3-3 5 5M16 8a1 1 0 1 0-2 0 1 1 0 1 0 2 0",
+    audio: "M3 10v4m4-9v14m5-17v20m5-16v12m4-8v4",
+    video: "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M10 8l6 4-6 4z",
+    code: "M7 6l-5 6 5 6m10-12 5 6-5 6M14 4l-4 16",
+    archive: "M3 4h18v4H3zM5 8v12h14V8M10 12h4",
+    table: "M3 4h18v16H3zM3 9h18M3 15h18M10 9v11"
+  };
+
+  function icon(type) {
+    const page = "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6";
+    const lines = type === "pdf" ? "M8 16h8m-4-6v6m-3-3 3 3 3-3" : "M8 12h8M8 16h6";
+    return `<svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="${Object.hasOwn(resourceGlyphs, type) ? resourceGlyphs[type] : page + lines}"/>
+    </svg>`;
+  }
+
   function webURL(value) {
     if (typeof value !== "string") return null;
     const raw = value.trim();
@@ -139,6 +180,6 @@ const resourceTypes = (() => {
     }
     return root;
   }
-  return { describe, webURL, copy, markdown };
+  return { describe, icon, sortRows, webURL, copy, markdown };
 })();
 if (typeof module !== "undefined") module.exports = resourceTypes;
