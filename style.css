@@ -759,7 +759,6 @@ body:has(.file-preview[open]) { overflow: hidden; }
 .preview-content img, .preview-content video { max-width: 100%; max-height: 70dvh; }
 .preview-content video { width: 100%; background: #000; }
 .preview-content audio { min-width: 0; width: min(32rem, 100% - 24px); }
-.preview-content iframe { display: block; width: 100%; height: 70dvh; border: 0; }
 .preview-content > :is(pre, .markdown-body) {
   padding: clamp(14px, 4vw, 28px);
   max-height: 70dvh;

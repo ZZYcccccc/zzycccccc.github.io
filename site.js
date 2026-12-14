@@ -955,7 +955,8 @@
     } else if (entry.file) {
       if (previewType(entry)) {
         link = `<button type="button" data-preview="${index}">${title}</button>`;
-        const action = type === "markdown" ? t("Read", "阅读") : t("Preview", "预览");
+        const action = type === "pdf" ? t("Preview PDF", "在线预览")
+          : type === "markdown" ? t("Read", "阅读") : t("Preview", "预览");
         actions = `<button type="button" class="resource-read" data-preview="${index}" aria-label="${action} · ${title}">${action}${chevron}</button>`;
       }
       if (resourceAddress(item)) {
@@ -986,10 +987,22 @@
   }
 
   // Keep attachments inert, even when served as generic downloads by the editor.
-  async function previewFile(index) {
+  async function previewFile(index, record = true) {
     const entry = resourceDetails(resources[index], index);
     const mime = previewType(entry);
     if (!mime) return;
+    if (entry.type === "pdf" && typeof pdfReader !== "undefined") {
+      // Leave the library mounted. Browser Back dismisses just this sheet.
+      if (record && !embedded) history.pushState({ ...history.state, pdfPreview: index }, "");
+      const dialog = pdfReader.open({
+        url: entry.file, filename: entry.name, title: translated(entry.item.title) || entry.name, language
+      });
+      dialog.dataset.index = index;
+      if (!embedded) dialog.addEventListener("close", () => {
+        if (history.state?.pdfPreview === index) history.back();
+      }, { once: true });
+      return;
+    }
     const title = escape(translated(entry.item.title) || entry.name);
     const dialog = document.createElement("dialog");
     dialog.className = "file-preview";
@@ -1019,6 +1032,7 @@
       content.textContent = t("Preview unavailable. Download the file to open it.",
         "暂时无法预览，请下载后查看。");
     }
+    if (entry.type === "pdf") return unavailable();
     try {
       let source = entry.file;
       if (location.protocol !== "file:") {
@@ -1058,13 +1072,11 @@
           copy.onclick = () => copyResource(copy, sourceText);
           return;
         }
-        if (mime === "application/pdf" && (await blob.slice(0, 5).text() !== "%PDF-" ||
-            navigator.pdfViewerEnabled === false)) return unavailable();
         if (!dialog.open) return;
         objectURL = URL.createObjectURL(blob);
         source = objectURL;
       }
-      const media = document.createElement({ pdf: "iframe", image: "img", audio: "audio", video: "video" }[entry.type]);
+      const media = document.createElement({ image: "img", audio: "audio", video: "video" }[entry.type]);
       media.title = translated(entry.item.title) || entry.name;
       if (entry.type === "image") media.alt = media.title;
       if (entry.type === "audio" || entry.type === "video") {
@@ -1160,6 +1172,7 @@
     if (!embedded) {
       const id = performance.timeOrigin + "-" + visits.size;
       const state = { ...history.state, homepageVisit: id };
+      delete state.pdfPreview;
       const hash = "#" + destination;
       if (replace) {
         const keepURL = destination === route && !location.hash && destination === "home";
@@ -1426,8 +1439,13 @@
       backButton.disabled = false;
       const visit = visits.get(history.state?.homepageVisit);
       const route = location.hash.slice(1) || "home";
+      const reader = $("dialog.pdf-reader[open]");
+      const index = history.state?.pdfPreview;
+      if (reader && Number(reader.dataset.index) !== index) reader.close();
       if (!visit || visit.route !== route) navigate(route, null, true);
       else if (visit !== currentVisit) showVisit(visit);
+      else if (!reader && Number.isInteger(index) && resources[index] &&
+          resourceTypes.describe(resources[index]).type === "pdf") previewFile(index, false);
     };
     window.addEventListener("popstate", restore);
     window.addEventListener("hashchange", restore);
