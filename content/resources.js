@@ -7,8 +7,8 @@ const resourceCategories = {
 
 const resources = [
   {
-    "kind": "text",
     "id": "96ae2923-9f32-4c8d-bd47-8f5dd084b437",
+    "kind": "text",
     "title": {
       "zh": "联系方式",
       "en": "Contact Information"

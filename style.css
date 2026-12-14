@@ -654,18 +654,21 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
 }
 .file-icon svg { width: 25px; height: 25px; stroke-width: 1.55; }
 .file-icon.pdf { color: light-dark(#be4137,#ff968d); }
-.file-icon.table { color: light-dark(#17825e,#61d9b5); }
-.file-icon.image { color: light-dark(#774ac7,#be99ff); }
+.file-icon.table, .file-icon.code { color: light-dark(#17825e,#61d9b5); }
+.file-icon.image, .file-icon.video { color: light-dark(#774ac7,#be99ff); }
+.file-icon.audio { color: light-dark(#b63370,#ff94c6); }
+.file-icon.archive { color: light-dark(#996114,#ffcb79); }
 .resource-item h2 { font-size: 1.07rem; margin: 0; padding: 0; letter-spacing: -.01em; }
 .resource-item .resource-copy button { text-align: start; }
 .resource-item p { margin-top: 6px; font-size: .94rem; line-height: 1.6; white-space: pre-line; }
 .resource-item small { display: block; color: var(--secondary); font-size: .84rem; margin-top: 5px; }
-.text-actions, .reader-tools, .reader-meta, .file-download, .resource-read, .resource-back, .font-control {
+.text-actions, .reader-tools, .reader-actions, .reader-meta, .file-download, .copy-resource,
+.resource-read, .resource-back, .font-control {
   display: flex;
   align-items: center;
 }
-.text-actions { gap: 10px; align-self: center; }
-.file-download, .resource-read, .resource-back {
+.text-actions, .reader-actions { gap: 10px; align-self: center; }
+.file-download, .copy-resource, .resource-read, .resource-back {
   gap: 6px;
   min-height: 40px;
   color: var(--accent);
@@ -676,17 +679,42 @@ li .muted { margin-right: .6rem; font-size: .94rem; }
 .resource-read:hover { text-decoration: underline; text-underline-offset: 3px; }
 .resource-back { margin-right: auto; }
 .resource-back svg { transform: rotate(180deg); width: 16px; }
-.text-actions .file-download, .preview-bar button {
+.text-actions .file-download, .copy-resource, .preview-bar button {
   background: var(--tint);
   justify-content: center;
   width: 40px;
   border-radius: 50%;
 }
-.text-actions .file-download span { display: none; }
-.file-download:hover, .preview-bar button:hover { color: var(--accent); background: var(--soft); text-decoration: none; }
-.file-download svg { width: 18px; height: 18px; }
+.text-actions .file-download span, .copy-label { display: none; }
+.file-download:hover, .copy-resource:hover, .preview-bar button:hover { color: var(--accent); background: var(--soft); text-decoration: none; }
+.file-download svg, .copy-resource svg { width: 18px; height: 18px; }
+.copy-resource { position: relative; flex: none; }
+.copy-feedback:not(:empty) {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  right: 0;
+  z-index: 1;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: .84rem;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.preview-bar .copy-feedback:not(:empty) { bottom: auto; top: calc(100% + 4px); }
 .reader-tools .file-download { padding: 0 14px; background: var(--soft); border-radius: 24px; }
 .reader-tools .file-download:hover { background: var(--tint); }
+.file-resource { max-width: 42rem; margin-inline: auto; }
+.file-resource .resource-back { width: fit-content; }
+.file-resource .resource-item {
+  grid-template-columns: auto minmax(0, 1fr);
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.file-resource .text-actions { grid-column: 2; flex-wrap: wrap; }
+.file-resource .file-download { width: auto; background: none; }
+.file-resource .file-download span { display: inline; }
 
 /* Attachments open in place, keeping the user's scroll and filters. */
 body:has(.file-preview[open]) { overflow: hidden; }
@@ -709,16 +737,27 @@ body:has(.file-preview[open]) { overflow: hidden; }
   padding: 12px 18px;
   border-bottom: 1px solid var(--line);
 }
-.preview-bar h2 { font-size: 1.05rem; margin-right: auto; padding: 0; border: 0; }
+.preview-bar h2 { min-width: 0; font-size: 1.05rem; margin-right: auto; padding: 0; border: 0; }
+.preview-bar .file-download { flex: none; }
 .preview-bar button { flex: none; display: grid; place-items: center; height: 40px; }
-.preview-content { display: grid; place-items: center; background: var(--tint); min-height: 180px; text-align: center; }
-.preview-content img { max-width: 100%; max-height: 70dvh; }
+.preview-content { display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; background: var(--tint); min-height: 180px; text-align: center; }
+.preview-content img, .preview-content video { max-width: 100%; max-height: 70dvh; }
+.preview-content video { width: 100%; background: #000; }
+.preview-content audio { min-width: 0; width: min(32rem, 100% - 24px); }
 .preview-content iframe { display: block; width: 100%; height: 70dvh; border: 0; }
-.preview-content pre { padding: 24px; max-height: 70dvh; width: 100%; text-align: start; background: var(--surface); overflow: auto; }
+.preview-content > :is(pre, .markdown-body) {
+  padding: clamp(14px, 4vw, 28px);
+  max-height: 70dvh;
+  width: 100%;
+  text-align: start;
+  background: var(--surface);
+  overflow: auto;
+  tab-size: 4;
+}
 
 /* Reader */
 .text-resource, .news-post { max-width: 42rem; margin-inline: auto; }
-.reader-tools { gap: 12px; margin-bottom: clamp(24px, 4vw, 44px); }
+.reader-tools { gap: 12px; flex-wrap: wrap; margin-bottom: clamp(24px, 4vw, 44px); }
 .font-control { border-radius: 24px; background: var(--tint); }
 .font-control button { width: 44px; height: 40px; font: 500 .93rem var(--font-heading); border-radius: inherit; }
 .font-control button + button { font-size: 1.3rem; }
@@ -734,11 +773,11 @@ body:has(.file-preview[open]) { overflow: hidden; }
 .text-body, .news-post p {
   font-family: var(--font-reading);
   font-size: 1.125rem;
-  white-space: pre-wrap;
   overflow-wrap: anywhere;
   tab-size: 4;
   line-height: 1.82;
 }
+.text-body:not(.markdown-body), .news-post p { white-space: pre-wrap; }
 .text-body:lang(zh), .news-post p:lang(zh) { line-height: 1.98; }
 
 @media (max-width: 975px) {
@@ -825,7 +864,7 @@ body:has(.file-preview[open]) { overflow: hidden; }
   .resource-item { grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; padding-block: 18px 12px; }
   .file-icon { width: 36px; height: 40px; border-radius: 10px; }
   .file-icon svg { width: 21px; height: 21px; }
-  .resource-list .text-actions { grid-column: 2; justify-content: flex-start; gap: 20px; }
+  .resource-list .text-actions { grid-column: 2; justify-content: flex-start; gap: 12px; flex-wrap: wrap; }
   .resource-list .file-download { width: auto; background: transparent; }
   .resource-list .file-download span { display: inline; }
   .reader-tools { gap: 8px; }
@@ -852,8 +891,12 @@ body:has(.file-preview[open]) { overflow: hidden; }
 
 @media (max-width: 480px) {
   .identity h1 span { display: block; margin: 3px 0 0; font-size: .62em; }
-  .reader-tools .file-download, .preview-bar .file-download { width: 40px; justify-content: center; padding: 0; }
-  .reader-tools .file-download span, .preview-bar .file-download span { display: none; }
+  .reader-actions { flex-basis: 100%; flex-wrap: wrap; }
+  .reader-actions .copy-resource { width: auto; border-radius: 24px; padding-inline: 10px; }
+  .reader-actions .copy-label { display: inline; }
+  .reader-tools .file-download { padding-inline: 10px; }
+  .preview-bar .file-download { width: 40px; justify-content: center; }
+  .preview-bar .file-download span { display: none; }
   .preview-bar { gap: 9px; padding: 10px; }
 }
 @media (max-width: 389px) {
@@ -1006,6 +1049,8 @@ body:has(.file-preview[open]) { overflow: hidden; }
 [data-style="classic"] .resource-item p { font-size: 1rem; line-height: inherit; white-space: normal; margin-top: 0; }
 [data-style="classic"] .pin-label { color: var(--institution); }
 [data-style="classic"] .text-actions { gap: 18px; }
+[data-style="classic"] .copy-resource { background: none; border-radius: 5px; }
+[data-style="classic"] .copy-resource:hover { background: var(--soft); }
 [data-style="classic"] .text-actions .file-download { width: auto; background: none; }
 [data-style="classic"] .text-actions .file-download span { display: inline; }
 [data-style="classic"] .reader-tools .file-download { background: none; padding: 0; }

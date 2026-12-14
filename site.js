@@ -361,7 +361,8 @@
       const active = Boolean(terms.length || extra || selects.some(select => select.value));
       let count = 0;
       for (const row of rows) {
-        const matches = selects.every(({ name, value }) => !value || row[name] === value)
+        const matches = selects.every(({ name, value }) => !value ||
+          (Array.isArray(row[name]) ? row[name].includes(value) : row[name] === value))
           && terms.every(term => row.text.includes(term)) && (!extra || extra(row));
         row.el.hidden = !matches;
         if (matches) count++;
@@ -571,25 +572,42 @@
     return `${size} ${["B", "KB", "MB", "GB"][unit]}`;
   }
 
-  function textFilename(item) {
-    const clean = translated(item.title).trim().replace(/\.txt$/i, "")
+  function textFilename(item, markdown = false) {
+    const clean = translated(item.title).trim().replace(/\.(txt|md|markdown)$/i, "")
       .replace(/[\\/:*?"<>|\x00-\x1f\x7f\u202a-\u202e\u2066-\u2069]+/g, " ")
       .replace(/\s+/g, " ").trim();
     // Limit the UTF-8 filename even for multibyte scripts and emoji.
     let stem = Array.from(clean).slice(0, 60).join("").replace(/^[. ]+|[. ]+$/g, "");
     if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(stem)) stem = "_" + stem;
-    return (stem || t("Notes", "资料")) + ".txt";
+    return (stem || t("Notes", "资料")) + (markdown ? ".md" : ".txt");
   }
 
+  const typeNames = {
+    link: { en: "Link", zh: "链接" },
+    text: { en: "Text", zh: "纯文本" },
+    markdown: { en: "Markdown", zh: "Markdown" },
+    pdf: { en: "PDF", zh: "PDF" },
+    image: { en: "Image", zh: "图片" },
+    audio: { en: "Audio", zh: "音频" },
+    video: { en: "Video", zh: "视频" },
+    code: { en: "Code", zh: "代码" },
+    table: { en: "Spreadsheet", zh: "表格" },
+    document: { en: "Document", zh: "文档" },
+    archive: { en: "Archive", zh: "压缩包" },
+    file: { en: "File", zh: "文件" }
+  };
+
   function resourceDetails(item, index) {
-    const file = fileLink(item.file);
-    const name = item.kind === "text" ? textFilename(item) : item.filename || file.split(/[?#]/)[0].split("/").pop();
-    const extension = name.lastIndexOf(".");
-    const format = extension > 0 ? name.slice(extension + 1).toUpperCase() : "";
+    const { type, format, mime } = resourceTypes.describe(item);
+    const url = item.kind === "link" ? resourceTypes.webURL(item.url) : null;
+    const file = item.kind === "link" || item.kind === "text" ? "" : fileLink(item.file);
+    const name = item.kind === "text" ? textFilename(item, item.markdown === true)
+      : item.kind === "link" ? url?.hostname || t("Invalid link", "无效链接")
+      : item.filename || file.split(/[?#]/)[0].split("/").pop();
     const category = Object.hasOwn(resourceCategories, item.category) ? item.category : "other";
     const tags = Array.isArray(item.tags) ? [...new Set(item.tags)].filter(key =>
       hasText(key) && Object.hasOwn(tagLabels, key) && hasText(translated(tagLabels[key]))) : [];
-    return { item, index, file, name, category, format, tags };
+    return { item, index, file, name, category, type, format, mime, tags, url };
   }
 
   function categoryIcon(key) {
@@ -689,6 +707,39 @@
   const folderIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 7V6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7zm0 2h20"/></svg>`;
   const allIcon = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3H5a2 2 0 0 0-2 2v5h7zm4 0h5a2 2 0 0 1 2 2v5h-7zM3 14h7v7H5a2 2 0 0 1-2-2zm11 0h7v5a2 2 0 0 1-2 2h-5z"/></svg>`;
 
+  // Keep one choice per extension, even if notes and uploads both use TXT.
+  // Show a type as well when an extension alone can't select that group.
+  function formatPicker(entries) {
+    const groups = new Map();
+    const formats = new Map();
+    for (const { type, format } of entries) {
+      if (!groups.has(type)) groups.set(type, new Set());
+      groups.get(type).add(format);
+      if (format) {
+        const shared = formats.has(format) && formats.get(format) !== type;
+        formats.set(format, shared ? null : type);
+      }
+    }
+    const types = [];
+    for (const [type, values] of groups) {
+      if (values.size > 1 || !formats.get(values.values().next().value)) {
+        types.push(`<option value="type:${type}">${local(typeNames[type])}</option>`);
+      }
+    }
+    const options = [...formats.keys()].sort().map(format => {
+      const type = formats.get(format);
+      const label = type === "link" || (type === "markdown" && groups.get(type).size === 1)
+        ? local(typeNames[type]) : escape(format);
+      return `<option value="${escape(format)}">${label}</option>`;
+    });
+    const single = types.length + options.length === 1;
+    return `<select id="resource-format" name="format" ${single ? "data-single" : ""} aria-label="${t("Type or format", "类型或格式")}">
+      <option value="">${t("All types", "全部类型")}</option>
+      ${types.length ? `<optgroup label="${t("Type", "类型")}">${types.join("")}</optgroup>` : ""}
+      ${options.length ? `<optgroup label="${t("Format", "格式")}">${options.join("")}</optgroup>` : ""}
+    </select>`;
+  }
+
   function resourceControls(entries) {
     const counts = new Map();
     for (const { category } of entries) counts.set(category, (counts.get(category) || 0) + 1);
@@ -697,7 +748,6 @@
       ...Object.entries(resourceCategories).filter(([key]) => counts.has(key))
         .map(([key, label]) => ({ key, icon: categoryIcon(key), name: local(label), count: counts.get(key) }))
     ];
-    const formats = [...new Set(entries.map(entry => entry.format).filter(Boolean))].sort();
     const label = t("Categories", "资源分类");
     const sidebar = `<aside class="library-sidebar" aria-label="${label}">
       <h2>${label}</h2>
@@ -713,11 +763,7 @@
           ${categories.map(({ key, icon, name, count }) =>
             `<option value="${escape(key)}">${icon ? icon + " " : ""}${name} (${count})</option>`).join("")}
         </select>
-        ${formats.length ? `
-          <select id="resource-format" name="format" ${formats.length === 1 ? "data-single" : ""} aria-label="${t("File format", "文件格式")}">
-            <option value="">${t("All formats", "全部格式")}</option>
-            ${formats.map(format => `<option>${escape(format)}</option>`).join("")}
-          </select>` : ""}`, tagControls(entries));
+        ${formatPicker(entries)}`, tagControls(entries));
     return { sidebar, controls };
   }
 
@@ -735,12 +781,13 @@
       });
     }
     const rows = [...main.querySelectorAll(".resource-item")].map(el => {
-      const { item, name, category, format, tags } = resourceDetails(resources[el.dataset.index]);
+      const { item, name, category, type, format, tags, url } = resourceDetails(resources[el.dataset.index]);
       const labels = tags.flatMap(key => [tagLabels[key].en, tagLabels[key].zh]).filter(hasText);
       const text = [name, item.title?.en, item.title?.zh, item.description?.en, item.description?.zh,
-        item.text?.en, item.text?.zh, format, ...labels.map(label => "#" + label),
+        item.text?.en, item.text?.zh, format, type, typeNames[type].en, typeNames[type].zh, url?.href, url && item.url,
+        ...labels.map(label => "#" + label),
         item.keywords, ...Object.values(resourceCategories[category] || {})].join(" ").toLowerCase();
-      return { el, category, format, text, tags };
+      return { el, category, format: [format, "type:" + type], text, tags };
     });
     const apply = bindSearch(resourceFilters, rows, (count, active, terms) => {
       for (const button of buttons) button.setAttribute("aria-pressed", String(button.dataset.category === select.value));
@@ -753,15 +800,40 @@
     bindTagControls(apply);
   }
 
-  function textDownload(index, title) {
-    const label = t("Download TXT", "下载 TXT");
-    return `<button type="button" class="file-download text-download" data-download-text="${index}"
-      aria-label="${label} · ${title}">${downloadIcon}<span>${label}</span></button>`;
+  function copyButton(action, label, title, share = false) {
+    return `<button type="button" class="copy-resource" ${action} title="${label}" aria-label="${label} · ${title}">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        ${share ? `<path d="${resourceGlyphs.link}"/>` : `
+          <rect x="8" y="8" width="12" height="13" rx="2.5"/>
+          <path d="M4.5 16H4a1.5 1.5 0 0 1-1.5-1.5V5A2.5 2.5 0 0 1 5 2.5h9.5A1.5 1.5 0 0 1 16 4v.5"/>`}
+      </svg>
+      <span class="copy-label">${label}</span><span class="copy-feedback" role="status"></span>
+    </button>`;
+  }
+
+  async function copyResource(button, text) {
+    const result = button.querySelector(".copy-feedback");
+    const copied = await resourceTypes.copy(text);
+    result.textContent = copied ? t("Copied", "已复制") : t("Copy failed", "复制失败");
+    setTimeout(() => { result.textContent = ""; }, 1800);
+  }
+
+  function textDownload(index, title, markdown = false) {
+    const format = markdown ? "MD" : "TXT";
+    const label = t("Download ", "下载 ") + format;
+    const action = markdown ? "data-download-md" : "data-download-text";
+    return `<button type="button" class="file-download text-download" ${action}="${index}"
+      title="${label}" aria-label="${label} · ${title}">${downloadIcon}<span>${format}</span></button>`;
   }
 
   function textExcerpt(item) {
     const limit = t(155, 72);
-    const lines = translated(item.text).trim().slice(0, limit * 2).split(/\s*\n\s*/);
+    let excerpt = translated(item.text).trim().slice(0, limit * 2);
+    if (item.markdown === true) {
+      const fragment = resourceTypes.markdown(excerpt);
+      excerpt = [...fragment.childNodes].map(node => node.textContent).join("\n");
+    }
+    const lines = excerpt.split(/\s*\n\s*/);
     const chars = Array.from(lines.slice(0, 3).join("\n"));
     const more = lines.length > 3 || chars.length > limit;
     return chars.slice(0, limit).join("").trimEnd() + (more ? "…" : "");
@@ -779,10 +851,12 @@
       `字号 ${readerSize + 1}，共 ${readerSizes.length} 档`);
   }
 
-  function textResource(item) {
+  function resourcePage(item) {
     const back = `<a class="resource-back" href="#resources">${chevron}${t("Resources", "返回资源")}</a>`;
     if (!item) return `${back}<h1>${t("Resource not found", "未找到资料")}</h1>`;
-    const { index, category, tags } = resourceDetails(item, resources.indexOf(item));
+    const entry = resourceDetails(item, resources.indexOf(item));
+    if (item.kind !== "text") return `<div class="file-resource">${back}${resourceRow(entry, true)}</div>`;
+    const { index, category, tags } = entry;
     const title = local(item.title) || t("Untitled resource", "未命名资源");
     const label = categoryLabel(category);
     const meta = pinLabel(item) + (label === title ? "" : label);
@@ -795,7 +869,11 @@
           <button type="button" data-font="1" aria-label="${t("Increase text size", "放大字号")}">A</button>
           <span class="visually-hidden" role="status"></span>
         </div>
-        ${textDownload(index, title)}
+        <div class="reader-actions">
+          ${copyButton(`data-copy-text="${index}"`, t("Copy text", "复制全文"), title)}
+          ${textDownload(index, title)}
+          ${item.markdown === true ? textDownload(index, title, true) : ""}
+        </div>
       </div>
       <header>
         <h1>${title}</h1>
@@ -806,21 +884,17 @@
     </article>`;
   }
 
-  const previewTypes = {
-    PNG: "image/png", JPG: "image/jpeg", JPEG: "image/jpeg", GIF: "image/gif", WEBP: "image/webp",
-    PDF: "application/pdf", TXT: "text/plain", CSV: "text/plain", TSV: "text/plain", MD: "text/plain"
-  };
   const textLimit = 256 * 1024;
 
-  function previewType({ item, file, format }) {
-    const type = previewTypes[format];
-    if (!file || !type || (type === "text/plain" && item.bytes > textLimit)) return "";
+  function previewType({ item, file, format, mime }) {
+    if (!file || !mime || (mime === "text/plain" && item.bytes > textLimit)) return "";
     const url = new URL(file, document.baseURI);
-    if (preview && url.protocol === "blob:") return type;
+    if (preview && url.protocol === "blob:") return mime;
     if (!url.href.startsWith(new URL("assets/", document.baseURI).href)) return "";
-    if (!url.pathname.toUpperCase().endsWith("." + format)) return "";
-    if (url.protocol === "file:" && !type.startsWith("image/")) return "";
-    return type;
+    const generic = hasText(item.filename) && /\.download$/i.test(url.pathname);
+    if (!generic && !url.pathname.toUpperCase().endsWith("." + format)) return "";
+    if (url.protocol === "file:" && !/^(image|audio|video)\//.test(mime)) return "";
+    return mime;
   }
 
   function fileDownload({ file, name }, title) {
@@ -831,40 +905,77 @@
       aria-label="${label} · ${title}">${downloadIcon}<span>${label}</span></a>`;
   }
 
-  function resourceIcon(format) {
-    const kind = format === "PDF" ? "pdf" : /^(CSV|TSV|XLSX?)$/.test(format) ? "table" :
-      previewTypes[format]?.startsWith("image/") ? "image" : "document";
-    const shape = kind === "table" ? "M8 12h8m-8 4h8m-4-4v7" :
-      kind === "image" ? "m7 18 3-4 2 2 2-3 3 5z" : "M8 12h8M8 16h6";
-    return `<span class="file-icon ${kind}"><svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6${shape}"/>
+  const resourceGlyphs = {
+    link: "M9 15l6-6M7 10l-2 2a5 5 0 1 0 7 7l2-2m-4-10 2-2a5 5 0 0 1 7 7l-2 2",
+    text: "M4 5h16M4 10h16M4 15h16M4 20h10",
+    markdown: "M4 18V6l4 6 4-6v12m6-12v12m-3-3 3 3 3-3",
+    image: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM3 17l6-6 4 4 3-3 5 5M16 8a1 1 0 1 0-2 0 1 1 0 1 0 2 0",
+    audio: "M3 10v4m4-9v14m5-17v20m5-16v12m4-8v4",
+    video: "M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20M10 8l6 4-6 4z",
+    code: "M7 6l-5 6 5 6m10-12 5 6-5 6M14 4l-4 16",
+    archive: "M3 4h18v4H3zM5 8v12h14V8M10 12h4",
+    table: "M3 4h18v16H3zM3 9h18M3 15h18M10 9v11"
+  };
+
+  function resourceIcon(type) {
+    const page = "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6";
+    const lines = type === "pdf" ? "M8 16h8m-4-6v6m-3-3 3 3 3-3" : "M8 12h8M8 16h6";
+    return `<span class="file-icon ${type}"><svg viewBox="0 0 24 24" aria-hidden="true">
+      <path d="${resourceGlyphs[type] || page + lines}"/>
     </svg></span>`;
   }
 
-  function resourceRow(entry) {
-    const { item, index, name, category, format, tags } = entry;
-    const read = item.kind === "text" ? "#resources/" + encodeURIComponent(item.id) : "";
-    const description = translated(item.description) || (read && textExcerpt(item));
+  // The page URL survives file replacement and works under a project subdirectory.
+  function resourceAddress(item) {
+    if (!hasText(item.id)) return "";
+    const url = new URL(document.baseURI);
+    if (!["http:", "https:"].includes(url.protocol)) return "";
+    if ($('meta[name="editor-token"]')) url.pathname = "/preview/";
+    url.search = "";
+    url.hash = "resources/" + encodeURIComponent(item.id);
+    return url.href;
+  }
+
+  function resourceRow(entry, detail = false) {
+    const { item, index, name, category, type, format, tags, url } = entry;
+    const text = item.kind === "text";
+    const description = translated(item.description) || (text && textExcerpt(item));
     const title = escape(translated(item.title) || name || t("Untitled resource", "未命名资源"));
     const label = categoryLabel(category);
-    const info = [label !== title && label, read ? t("Text", "纯文本") : escape(format),
-      fileSize(item.bytes)].filter(Boolean).join(" · ");
-    const previewable = previewType(entry);
-    const link = read ? `<a href="${read}">${title}</a>` :
-      previewable ? `<button type="button" data-preview="${index}">${title}</button>` : title;
-    const action = read ? `<a class="resource-read" href="${read}" aria-label="${t("Read", "在线阅读")} · ${title}">${t("Read", "阅读")}${chevron}</a>` :
-      previewable ? `<button type="button" class="resource-read" data-preview="${index}" aria-label="${t("Preview", "预览")} · ${title}">${t("Preview", "预览")}${chevron}</button>` : "";
-    const download = read ? textDownload(index, title) : fileDownload(entry, title);
+    const kind = type === "link" ? escape(name) : text || type === "markdown" || !format ? local(typeNames[type]) : escape(format);
+    const info = [label !== title && label, kind, fileSize(item.bytes)].filter(Boolean).join(" · ");
+    let link = title, actions = "";
+    if (url) {
+      const attrs = `href="${escape(url.href)}" target="_blank" rel="noopener noreferrer"`;
+      link = `<a ${attrs}>${title}</a>`;
+      actions = `<a class="resource-read resource-open" ${attrs} aria-label="${t("Open in a new tab", "在新标签页打开")} · ${title}">${t("Open", "访问")} ↗</a>`
+        + copyButton(`data-copy-link="${index}"`, t("Copy link", "复制链接"), title);
+    } else if (text) {
+      const read = "#resources/" + encodeURIComponent(item.id);
+      link = `<a href="${read}">${title}</a>`;
+      actions = `<a class="resource-read" href="${read}" aria-label="${t("Read", "在线阅读")} · ${title}">${t("Read", "阅读")}${chevron}</a>`
+        + copyButton(`data-copy-text="${index}"`, t("Copy text", "复制全文"), title) + textDownload(index, title);
+    } else if (entry.file) {
+      if (previewType(entry)) {
+        link = `<button type="button" data-preview="${index}">${title}</button>`;
+        const action = type === "markdown" ? t("Read", "阅读") : t("Preview", "预览");
+        actions = `<button type="button" class="resource-read" data-preview="${index}" aria-label="${action} · ${title}">${action}${chevron}</button>`;
+      }
+      if (resourceAddress(item)) {
+        actions += copyButton(`data-copy-resource="${index}"`, t("Copy resource link", "复制资源链接"), title, true);
+      }
+      actions += fileDownload(entry, title);
+    }
     return `
-      <article class="resource-item${read ? " is-text" : ""}${item.pinned ? " is-pinned" : ""}" data-index="${index}">
-        ${resourceIcon(format)}
+      <article class="resource-item${text ? " is-text" : ""}${item.pinned ? " is-pinned" : ""}" data-type="${type}" data-index="${index}">
+        ${resourceIcon(type)}
         <div class="resource-copy">
-          <h2>${pinLabel(item)}${link}</h2>
+          ${detail ? `<h1>${pinLabel(item)}${title}</h1>` : `<h2>${pinLabel(item)}${link}</h2>`}
           ${description ? `<p>${escape(description)}</p>` : ""}
           ${info ? `<small>${info}</small>` : ""}
           ${tagButtons(tags)}
         </div>
-        <div class="text-actions">${action}${download}</div>
+        <div class="text-actions">${actions}</div>
       </article>`;
   }
 
@@ -873,32 +984,35 @@
     const entries = resources.map(resourceDetails).sort((a, b) => pinnedFirst(a.item, b.item));
     const { sidebar, controls } = resourceControls(entries);
     return `<div class="library">${sidebar}<div class="library-content">${controls}
-      <div class="resource-list">${entries.map(resourceRow).join("")}</div>
+      <div class="resource-list">${entries.map(entry => resourceRow(entry)).join("")}</div>
     </div></div>`;
   }
 
   // Keep attachments inert, even when served as generic downloads by the editor.
   async function previewFile(index) {
     const entry = resourceDetails(resources[index], index);
-    const type = previewType(entry);
-    if (!type) return;
+    const mime = previewType(entry);
+    if (!mime) return;
     const title = escape(translated(entry.item.title) || entry.name);
     const dialog = document.createElement("dialog");
     dialog.className = "file-preview";
     dialog.setAttribute("aria-labelledby", "preview-title");
     dialog.innerHTML = `<div class="preview-bar">
-      <h2 id="preview-title">${title}</h2>${fileDownload(entry, title)}
-      <button type="button" aria-label="${t("Close", "关闭")}" autofocus>
+      <h2 id="preview-title">${title}</h2>
+      ${mime === "text/plain" ? copyButton("data-copy-preview hidden", t("Copy text", "复制全文"), title) : ""}
+      ${fileDownload(entry, title)}
+      <button type="button" class="preview-close" aria-label="${t("Close", "关闭")}" autofocus>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
       </button>
     </div><div class="preview-content" role="status">${t("Loading…", "正在加载…")}</div>`;
     const content = dialog.querySelector(".preview-content");
     const controller = new AbortController();
     let objectURL;
-    dialog.querySelector("button").onclick = () => dialog.close();
+    dialog.querySelector(".preview-close").onclick = () => dialog.close();
     dialog.onclick = e => { if (e.target === dialog) dialog.close(); };
     dialog.onclose = () => {
       controller.abort();
+      content.querySelector("audio, video")?.pause();
       if (objectURL) URL.revokeObjectURL(objectURL);
       dialog.remove();
     };
@@ -913,7 +1027,7 @@
       if (location.protocol !== "file:") {
         const response = await fetch(entry.file, { signal: controller.signal, redirect: "error" });
         if (!response.ok) return unavailable();
-        const limit = type === "text/plain" ? textLimit : 50 * 1024 * 1024;
+        const limit = mime === "text/plain" ? textLimit : 50 * 1024 * 1024;
         const stream = response.body.getReader();
         const chunks = [];
         let length = 0;
@@ -927,21 +1041,40 @@
           }
           chunks.push(value);
         }
-        const blob = new Blob(chunks, { type });
-        if (type === "text/plain") {
-          const text = document.createElement("pre");
-          text.textContent = await blob.text();
-          content.replaceChildren(text);
+        const blob = new Blob(chunks, { type: mime });
+        if (mime === "text/plain") {
+          const sourceText = await blob.text();
+          if (!dialog.open) return;
+          const markdown = entry.type === "markdown";
+          const view = document.createElement(markdown ? "article" : "pre");
+          view.tabIndex = 0;
+          if (markdown) {
+            view.className = "markdown-body";
+            view.append(resourceTypes.markdown(sourceText));
+          } else {
+            view.textContent = sourceText;
+          }
+          content.removeAttribute("role");
+          content.replaceChildren(view);
+          const copy = dialog.querySelector("[data-copy-preview]");
+          copy.hidden = false;
+          copy.onclick = () => copyResource(copy, sourceText);
           return;
         }
-        if (type === "application/pdf" && (await blob.slice(0, 5).text() !== "%PDF-" ||
+        if (mime === "application/pdf" && (await blob.slice(0, 5).text() !== "%PDF-" ||
             navigator.pdfViewerEnabled === false)) return unavailable();
         if (!dialog.open) return;
         objectURL = URL.createObjectURL(blob);
         source = objectURL;
       }
-      const media = document.createElement(type === "application/pdf" ? "iframe" : "img");
-      media.title = media.alt = translated(entry.item.title) || entry.name;
+      const media = document.createElement({ pdf: "iframe", image: "img", audio: "audio", video: "video" }[entry.type]);
+      media.title = translated(entry.item.title) || entry.name;
+      if (entry.type === "image") media.alt = media.title;
+      if (entry.type === "audio" || entry.type === "video") {
+        media.controls = true;
+        media.preload = "metadata";
+        if (entry.type === "video") media.playsInline = true;
+      }
       media.onerror = unavailable;
       media.src = source;
       content.replaceChildren(media);
@@ -995,14 +1128,14 @@
     const isPost = route.startsWith("news/");
     const post = isPost && newsItems.find(item => "news/" + encodeURIComponent(item.id) === route);
     const isReader = route.startsWith("resources/");
-    const note = isReader && resources.find(item => item.kind === "text" && "resources/" + encodeURIComponent(item.id) === route);
+    const note = isReader && resources.find(item => hasText(item.id) && "resources/" + encodeURIComponent(item.id) === route);
     const key = isPost ? "news" : isReader ? "resources" : route;
     const page = Object.hasOwn(pages, key) ? pages[key] : pages.home;
     const isHome = page === pages.home;
     const name = displayName();
     root.lang = t("en", "zh-CN");
-    const detail = post || note;
-    document.title = isHome ? name : `${detail ? translated(detail.title) : page[language]} | ${name}`;
+    const detailTitle = translated((post || note)?.title) || (note && resourceDetails(note).name);
+    document.title = isHome ? name : `${detailTitle || page[language]} | ${name}`;
     const description = note ? translated(note.description) || translated(note.text)
       : post ? translated(post.body) : textList(translated(profile.bio))[0];
     $('meta[name="description"]').content = (description || translated(profile.interests) || name)
@@ -1030,10 +1163,17 @@
         ${t("Export BibTeX", "导出 BibTeX")}
       </button>` : "";
     const heading = isHome ? "" : `<header class="page-heading"><h1>${local(page)}</h1>${download}</header>`;
-    main.innerHTML = isPost ? newsPost(post) : isReader ? textResource(note) : heading + page.render();
+    main.innerHTML = isPost ? newsPost(post) : isReader ? resourcePage(note) : heading + page.render();
     setPageStyle();
-    if (note) {
-      $(".text-body").textContent = translated(note.text);
+    if (note?.kind === "text") {
+      const body = $(".text-body");
+      const source = translated(note.text);
+      if (note.markdown === true) {
+        body.classList.add("markdown-body");
+        body.append(resourceTypes.markdown(source));
+      } else {
+        body.textContent = source;
+      }
       sizeReader();
     }
     if ($("#paper-search")) bindPaperSearch();
@@ -1105,7 +1245,7 @@
 
   let listPosition;
   main.addEventListener("click", async event => {
-    const tag = event.target.closest(".text-resource [data-tag]");
+    const tag = event.target.closest(":is(.text-resource, .file-resource) [data-tag]");
     if (tag) {
       toggleTag(tag.dataset.tag);
       listPosition = null;
@@ -1114,6 +1254,14 @@
     }
     const attachment = event.target.closest("[data-preview]");
     if (attachment) return previewFile(Number(attachment.dataset.preview));
+    const copy = event.target.closest(".copy-resource");
+    if (copy) {
+      const { copyText, copyLink, copyResource: share } = copy.dataset;
+      const item = resources[copyText ?? copyLink ?? share];
+      if (item.kind === "text") return copyResource(copy, translated(item.text));
+      if (item.kind === "link") return copyResource(copy, resourceTypes.webURL(item.url)?.href);
+      return copyResource(copy, resourceAddress(item));
+    }
     const font = event.target.closest("[data-font]");
     if (font) {
       readerSize += Number(font.dataset.font);
@@ -1150,10 +1298,12 @@
       return;
     }
     if (event.target.closest(".export-bib")) return exportCitations();
-    const download = event.target.closest("[data-download-text]");
+    const download = event.target.closest("[data-download-text], [data-download-md]");
     if (download) {
-      const item = resources[download.dataset.downloadText];
-      if (item?.kind === "text") downloadText(translated(item.text), textFilename(item));
+      const item = resources[download.dataset.downloadText ?? download.dataset.downloadMd];
+      const markdown = download.hasAttribute("data-download-md");
+      if (item?.kind === "text") downloadText(translated(item.text), textFilename(item, markdown),
+        markdown ? "text/markdown" : "text/plain");
       return;
     }
     const button = event.target.closest(".copy");
