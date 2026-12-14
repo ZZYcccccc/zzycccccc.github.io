@@ -285,7 +285,7 @@
   };
   const paperFilters = { query: "", year: "", status: "" };
   const tagLabels = typeof resourceTags === "undefined" ? {} : resourceTags || {};
-  const resourceFilters = { query: "", category: "", format: "", tags: [], tagMode: "all" };
+  const resourceFilters = { query: "", category: "", format: "", tags: [], tagMode: "all", sort: "" };
 
   function searchControls(type, label, placeholder, selects, extra = "") {
     return `
@@ -787,6 +787,43 @@
     return { sidebar, controls };
   }
 
+  function resourceOrder() {
+    return `<label class="resource-order">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></svg>
+      <select id="resource-sort" aria-label="${t("Sort resources", "资源排序")}">
+        <option value="">${t("Default order", "默认排序")}</option>
+        <option value="updated-desc">${t("Recently updated", "最近更新")}</option>
+        <option value="updated-asc">${t("Updated earliest", "最早更新")}</option>
+        <option value="created-desc">${t("Recently created", "最近创建")}</option>
+        <option value="created-asc">${t("Created earliest", "最早创建")}</option>
+      </select>
+    </label>`;
+  }
+
+  function bindResourceOrder() {
+    const picker = $("#resource-sort");
+    const list = $(".resource-list");
+    // Keep the initial pinned order for reset and stable ties. Moving the
+    // existing nodes preserves search highlights, filters and resource IDs.
+    const original = [...list.children];
+    function sort() {
+      resourceFilters.sort = picker.value;
+      const [field, direction] = picker.value.split("-");
+      if (!field) return list.replaceChildren(...original);
+      const key = field === "created" ? "createdAt" : "updatedAt";
+      const rows = original.map(el => ({ el, time: Date.parse(resources[el.dataset.index][key]) }));
+      rows.sort((a, b) => {
+        if (Number.isNaN(a.time)) return Number.isNaN(b.time) ? 0 : 1;
+        if (Number.isNaN(b.time)) return -1;
+        return direction === "asc" ? a.time - b.time : b.time - a.time;
+      });
+      list.replaceChildren(...rows.map(row => row.el));
+    }
+    picker.value = resourceFilters.sort;
+    if (picker.value) sort();
+    picker.addEventListener("change", sort);
+  }
+
   function bindResourceSearch() {
     const select = $("#resource-category");
     const buttons = main.querySelectorAll("[data-category]");
@@ -806,7 +843,7 @@
       const text = [name, item.title?.en, item.title?.zh, item.description?.en, item.description?.zh,
         item.text?.en, item.text?.zh, format, type, typeNames[type].en, typeNames[type].zh, url?.href, url && item.url,
         ...labels.map(label => "#" + label),
-        item.keywords, ...Object.values(resourceCategories[category] || {})].join(" ").toLowerCase();
+        item.keywords, item.version, ...Object.values(resourceCategories[category] || {})].join(" ").toLowerCase();
       return { el, category, format: [format, "type:" + type], text, tags };
     });
     const apply = bindSearch(resourceFilters, rows, (count, active, terms) => {
@@ -818,6 +855,7 @@
       return active ? t(`Showing ${count} of ${rows.length} resources`, `共 ${rows.length} 份，匹配 ${count} 份`) : "";
     }, tagFilter);
     bindTagControls(apply);
+    bindResourceOrder();
   }
 
   function copyButton(action, label, title) {
@@ -870,6 +908,84 @@
       `字号 ${readerSize + 1}，共 ${readerSizes.length} 档`);
   }
 
+  function resourceTime(value, field, precise = false) {
+    if (!hasText(value)) return "";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "";
+    // A manually entered calendar date has no time zone.
+    const day = /^\d{4}-\d{2}-\d{2}$/.test(value);
+    const options = { year: "numeric", month: "short", day: "numeric" };
+    if (day) options.timeZone = "UTC";
+    const short = date.toLocaleDateString(root.lang, options);
+    const full = day ? short : date.toLocaleString(root.lang, { ...options, hour: "2-digit", minute: "2-digit" });
+    return `<time class="resource-${field}" datetime="${escape(value)}" title="${escape(full)}">${escape(precise ? full : short)}</time>`;
+  }
+
+  function versionBadge(item) {
+    return hasText(item.version) ? `<span class="resource-version" dir="auto">${escape(item.version)}</span>` : "";
+  }
+
+  function versionNote(item) {
+    return hasText(item.versionNote) ? `<p class="version-note" dir="auto">${escape(item.versionNote)}</p>` : "";
+  }
+
+  function historicalVersion(item, index) {
+    const entry = resourceDetails(item);
+    const title = local(item.title) || escape(entry.name);
+    const version = versionBadge(item);
+    const timestamp = resourceTime(item.updatedAt || item.createdAt, "updated", true);
+    let action = "";
+    if (item.kind === "text") {
+      const lang = hasText(item.text?.[language]) ? root.lang : t("zh-CN", "en");
+      action = `<details data-history-index="${index}">
+        <summary>${t("Read this version", "阅读此版本")}</summary>
+        <div class="version-text" lang="${lang}" dir="auto"></div>
+      </details>`;
+    } else if (entry.url) {
+      action = `<a class="version-link" href="${escape(entry.url.href)}" target="_blank" rel="noopener noreferrer">
+        ${t("Open", "访问")} ${escape(entry.url.hostname)} ↗</a>`;
+    } else if (entry.file) {
+      action = `<div class="version-download">${fileDownload(entry, title)}
+        <small>${[escape(entry.name), fileSize(item.bytes)].filter(Boolean).join(" · ")}</small></div>`;
+    }
+    return `<li class="history-version">
+      <div class="version-heading">${version}<strong dir="auto">${title}</strong>${timestamp}</div>
+      ${versionNote(item)}${action}
+    </li>`;
+  }
+
+  function resourceMetadata(item) {
+    const dates = [
+      [t("Created", "创建"), resourceTime(item.createdAt, "created")],
+      [t("Updated", "更新"), resourceTime(item.updatedAt, "updated")],
+      [t("Published", "发布"), resourceTime(item.publishedOn || item.createdAt, "published")]
+    ].filter(([, value]) => value);
+    const version = versionBadge(item);
+    const note = versionNote(item);
+    const entries = Array.isArray(item.history) ? item.history : [];
+    if (!dates.length && !version && !note && !entries.length) return "";
+    return `<div class="resource-metadata">
+      <div class="version-heading">${version}
+        ${dates.map(([label, time]) => `<span>${label} ${time}</span>`).join("")}
+      </div>
+      ${note}
+      ${entries.length ? `<details class="resource-history">
+        <summary>${t("Version history", "历史版本")} (${entries.length})</summary>
+        <ol>${entries.map(historicalVersion).join("")}</ol>
+      </details>` : ""}
+    </div>`;
+  }
+
+  function renderResourceText(body, item) {
+    const source = translated(item.text);
+    if (item.markdown === true) {
+      body.classList.add("markdown-body");
+      body.append(resourceTypes.markdown(source));
+    } else {
+      body.textContent = source;
+    }
+  }
+
   function resourcePage(item) {
     if (!item) return `<div class="resource-missing">
       ${resourceIcon("file")}
@@ -878,7 +994,7 @@
       <a href="#resources">${t("Back to resources", "返回资源列表")}${chevron}</a>
     </div>`;
     const entry = resourceDetails(item, resources.indexOf(item));
-    if (item.kind !== "text") return `<div class="file-resource">${resourceRow(entry, true)}</div>`;
+    if (item.kind !== "text") return `<div class="file-resource">${resourceRow(entry, true)}${resourceMetadata(item)}</div>`;
     const { index, category, tags } = entry;
     const title = local(item.title) || t("Untitled resource", "未命名资源");
     const label = categoryLabel(category);
@@ -902,6 +1018,7 @@
         ${meta ? `<div class="reader-meta">${meta}</div>` : ""}
         ${tagButtons(tags)}
         ${shareControls(index)}
+        ${resourceMetadata(item)}
       </header>
       <div class="text-body" dir="auto" lang="${locale}"></div>
     </article>`;
@@ -971,7 +1088,9 @@
     const title = escape(translated(item.title) || name || t("Untitled resource", "未命名资源"));
     const label = categoryLabel(category);
     const kind = type === "link" ? escape(name) : text || type === "markdown" || !format ? local(typeNames[type]) : escape(format);
-    const info = [label !== title && label, kind, fileSize(item.bytes)].filter(Boolean).join(" · ");
+    const updated = !detail && resourceTime(item.updatedAt, "updated");
+    const info = [label !== title && label, kind, fileSize(item.bytes), !detail && versionBadge(item),
+      updated && `<span class="update-label">${t("Updated", "更新于")} ${updated}</span>`].filter(Boolean).join(" · ");
     const read = escape(routeAddress(routeFor(item)));
     const detailLink = `data-resource-detail="${index}" href="${read}"`;
     const link = `<a ${detailLink}>${title}</a>`;
@@ -1300,19 +1419,20 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>
         ${t("Export BibTeX", "导出 BibTeX")}
       </button>` : "";
-    const heading = isHome ? "" : `<header class="page-heading"><h1>${local(page)}</h1>${download}</header>`;
+    const order = page === pages.resources && !isReader && resources.length ? resourceOrder() : "";
+    const heading = isHome ? "" : `<header class="page-heading"><h1>${local(page)}</h1>${download}${order}</header>`;
     main.innerHTML = isPost ? newsPost(post) : isReader ? resourcePage(note) : heading + page.render();
     setPageStyle();
     if (note?.kind === "text") {
-      const body = $(".text-body");
-      const source = translated(note.text);
-      if (note.markdown === true) {
-        body.classList.add("markdown-body");
-        body.append(resourceTypes.markdown(source));
-      } else {
-        body.textContent = source;
-      }
+      renderResourceText($(".text-body"), note);
       sizeReader();
+    }
+    // Typeset historical Markdown only when the reader opens that version.
+    for (const details of main.querySelectorAll("[data-history-index]")) {
+      details.addEventListener("toggle", () => {
+        const body = details.querySelector(".version-text");
+        if (details.open && !body.hasChildNodes()) renderResourceText(body, note.history[details.dataset.historyIndex]);
+      });
     }
     if ($("#paper-search")) bindPaperSearch();
     if ($("#resource-search")) bindResourceSearch();

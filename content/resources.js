@@ -23,6 +23,9 @@ const resources = [
     },
     "category": "category-edfa2d77-792a-4825-848a-776d78d13309",
     "keywords": "",
-    "pinned": true
+    "pinned": true,
+    "createdAt": "2026-12-13T11:37:09.048Z",
+    "updatedAt": "2026-12-13T12:46:56.517Z",
+    "version": "v1.0"
   }
 ];
