@@ -849,7 +849,7 @@
     const limit = t(155, 72);
     let excerpt = translated(item.text).trim().slice(0, limit * 2);
     if (item.markdown === true) {
-      const fragment = resourceTypes.markdown(excerpt);
+      const fragment = resourceTypes.markdown(excerpt, { excerpt: true });
       excerpt = [...fragment.childNodes].map(node => node.textContent).join("\n");
     }
     const lines = excerpt.split(/\s*\n\s*/);
@@ -908,6 +908,8 @@
   }
 
   const textLimit = 256 * 1024;
+  const localMarkdown = item => location.protocol === "file:" && typeof offlineMarkdown !== "undefined"
+    && typeof offlineMarkdown[item.file] === "string";
 
   function previewType({ item, file, format, mime }) {
     if (!file || !mime || (mime === "text/plain" && item.bytes > textLimit)) return "";
@@ -916,7 +918,7 @@
     if (!url.href.startsWith(new URL("assets/", document.baseURI).href)) return "";
     const generic = hasText(item.filename) && /\.download$/i.test(url.pathname);
     if (!generic && !url.pathname.toUpperCase().endsWith("." + format)) return "";
-    if (url.protocol === "file:" && !/^(image|audio|video)\//.test(mime)) return "";
+    if (url.protocol === "file:" && !/^(image|audio|video)\//.test(mime) && !localMarkdown(item)) return "";
     return mime;
   }
 
@@ -1060,8 +1062,9 @@
     if (entry.type === "pdf") return unavailable();
     try {
       let source = entry.file;
-      if (location.protocol !== "file:") {
-        const response = await fetch(entry.file, { signal: controller.signal, redirect: "error" });
+      if (location.protocol !== "file:" || localMarkdown(entry.item)) {
+        const response = localMarkdown(entry.item) ? new Response(offlineMarkdown[entry.item.file])
+          : await fetch(entry.file, { signal: controller.signal, redirect: "error" });
         if (!response.ok) return unavailable();
         const limit = mime === "text/plain" ? textLimit : 50 * 1024 * 1024;
         const stream = response.body.getReader();

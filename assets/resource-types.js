@@ -73,7 +73,7 @@ const resourceTypes = (() => {
 
   // Use Marked only as a tokenizer. Build known elements directly, keep raw HTML
   // as text and display remote images as links with no automatic network request.
-  function markdown(source) {
+  function markdown(source, options = {}) {
     const root = document.createDocumentFragment();
     const tags = { paragraph: "p", blockquote: "blockquote", list_item: "li",
       strong: "strong", em: "em", codespan: "code", del: "del", br: "br", hr: "hr" };
@@ -89,6 +89,7 @@ const resourceTypes = (() => {
         const children = node => nested ? render(node, nested, depth + 1) : node.append(text || "");
         if (type === "space" || type === "def") continue;
         if (type === "heading") children(element(parent, "h" + Math.min(6, token.depth + 1)));
+        else if (type === "math") parent.append(options.excerpt ? text.trim() : resourceMath.render(token, options));
         else if (type === "code") element(element(parent, "pre"), "code").textContent = text;
         else if (type === "list") {
           const list = element(parent, token.ordered ? "ol" : "ul");
@@ -130,7 +131,8 @@ const resourceTypes = (() => {
       }
     }
     try {
-      render(root, marked.lexer(source, { gfm: true, breaks: false }));
+      const math = source.includes("$") && typeof resourceMath !== "undefined";
+      render(root, math ? resourceMath.lexer(source) : marked.lexer(source, { gfm: true, breaks: false }));
     } catch {
       root.replaceChildren();
       element(root, "pre").textContent = source;

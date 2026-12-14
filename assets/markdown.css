@@ -38,3 +38,85 @@
 .markdown-body table { border-collapse: collapse; font-size: .95em; width: 100%; }
 .markdown-body :is(th,td) { padding: .48em .85em; border: 1px solid var(--md-line); min-width: 4em; }
 .markdown-body th { background: var(--md-bg); text-align: start; font-weight: 600; }
+
+/* Keep long expressions scrollable within the current line or reading pane. */
+.markdown-body .math-control {
+  cursor: copy;
+  border-radius: .5em;
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  font-size: 1em;
+  letter-spacing: normal;
+  text-indent: 0;
+  text-align: start;
+}
+.markdown-body .math-control:focus-visible { outline: 2px solid var(--md-link); outline-offset: 2px; }
+.markdown-body .math-display {
+  position: relative;
+  display: block;
+  margin: 1em 0;
+  padding: .85em .75em;
+  background: color-mix(in srgb, var(--md-bg) 68%, transparent);
+}
+.math-view {
+  display: block;
+  max-width: 100%;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  padding-block: .15em;
+}
+.math-control .math-view .katex-display { margin: 0; min-width: 100%; width: max-content; }
+.math-control .katex { color: inherit; font-size: 1.1em; white-space: nowrap; overflow-wrap: normal; }
+.math-control .katex * { box-sizing: content-box; }
+.math-control .katex .base { white-space: nowrap; }
+.math-display .math-view::after, .math-display .math-view::before {
+  content: "";
+  position: absolute;
+  top: .62rem;
+  right: .62rem;
+  width: .55rem;
+  height: .64rem;
+  border: 1.4px solid;
+  border-radius: .15rem;
+  color: var(--md-link);
+  pointer-events: none;
+  opacity: .75;
+}
+.math-display .math-view::before {
+  transform: translate(-.18rem, -.18rem);
+  clip-path: polygon(0 0, 100% 0, 100% 17%, 17% 17%, 17% 100%, 0 100%);
+}
+.math-display .math-view { padding-inline: .85rem; }
+.math-control.math-error { color: light-dark(#ab2936, #ff9fa4); background: light-dark(#fff0f1, #462329); }
+.math-error .math-view { padding: .4rem .8rem; }
+.math-error .math-view code { background: transparent; white-space: pre-wrap; padding: 0; }
+.math-notice { display: block; font: 500 .84rem/1.55 system-ui, sans-serif; text-align: start; }
+.math-feedback:not(:empty) {
+  position: fixed;
+  inset: auto auto max(1.75rem, env(safe-area-inset-bottom)) 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  max-width: calc(100vw - 2rem);
+  padding: .65rem 1rem;
+  border-radius: 2rem;
+  color: light-dark(white, #1d1d1f);
+  background: light-dark(#242429, #f5f5f7);
+  box-shadow: 0 4px 20px #0002;
+  font: 500 .91rem/1.4 system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.math-source { display: block; width: 100%; min-width: 0; color: inherit; background: var(--md-bg); }
+@media (hover: hover) {
+  .math-control[role=button]:hover { background: color-mix(in srgb, var(--md-link) 9%, transparent); }
+}
+@media (max-width: 600px) {
+  .markdown-body .math-display { padding: 1.15em .45em .65em; }
+  .math-display .math-view { padding-inline: .1rem; }
+  .math-display .math-view::before, .math-display .math-view::after { top: .45rem; right: .45rem; }
+}
+@media print {
+  .math-display .math-view::before, .math-display .math-view::after, .math-feedback { display: none; }
+}

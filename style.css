@@ -426,8 +426,8 @@ section { margin-top: 38px; }
 h2 { font-size: 1.45rem; line-height: 1.35; border-bottom: 1px solid var(--line); padding-bottom: 5px; }
 h3 { font-size: 1.14rem; line-height: 1.4; margin-bottom: 4px; }
 section article { font-size: 1rem; margin: 24px 0; }
-.muted, h3 span { color: var(--secondary); }
-h3 span { font-size: .92rem; font-weight: 400; margin-left: .5em; white-space: nowrap; }
+.muted, h3:not(.markdown-body *) span { color: var(--secondary); }
+h3:not(.markdown-body *) span { font-size: .92rem; font-weight: 400; margin-left: .5em; white-space: nowrap; }
 section strong { font-weight: 520; }
 .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 6px; }
 details { display: contents; }
