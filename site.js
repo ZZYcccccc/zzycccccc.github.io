@@ -550,13 +550,12 @@
   }
 
   function newsPost(item) {
-    const back = `<a class="news-back" href="#news">← ${t("Back to news", "返回新闻")}</a>`;
-    if (!item) return `${back}<h1>${t("Post not found", "未找到文章")}</h1>`;
+    if (!item) return `<h1>${t("Post not found", "未找到文章")}</h1>`;
     const destination = links.find(link => !link.hidden && link.hash === item.url);
     const related = destination
       ? `<a href="${destination.hash}">${destination.textContent} →</a>`
       : /^https?:\/\//i.test(item.url) ? resource(item.url, t("Related link", "相关链接")) : "";
-    return `${back}
+    return `
       <article class="news-post">
         <h1>${local(item.title)}</h1>
         <div class="news-meta">${newsDate(item)}<span>${local(newsTypes[item.type])}</span>${pinLabel(item)}</div>
@@ -852,10 +851,9 @@
   }
 
   function resourcePage(item) {
-    const back = `<a class="resource-back" href="#resources">${chevron}${t("Resources", "返回资源")}</a>`;
-    if (!item) return `${back}<h1>${t("Resource not found", "未找到资料")}</h1>`;
+    if (!item) return `<h1>${t("Resource not found", "未找到资料")}</h1>`;
     const entry = resourceDetails(item, resources.indexOf(item));
-    if (item.kind !== "text") return `<div class="file-resource">${back}${resourceRow(entry, true)}</div>`;
+    if (item.kind !== "text") return `<div class="file-resource">${resourceRow(entry, true)}</div>`;
     const { index, category, tags } = entry;
     const title = local(item.title) || t("Untitled resource", "未命名资源");
     const label = categoryLabel(category);
@@ -863,7 +861,6 @@
     const locale = hasText(item.text?.[language]) ? root.lang : t("zh-CN", "en");
     return `<article class="text-resource">
       <div class="reader-tools">
-        ${back}
         <div class="font-control" role="group" aria-label="${t("Text size", "阅读字号")}">
           <button type="button" data-font="-1" aria-label="${t("Decrease text size", "缩小字号")}">A</button>
           <button type="button" data-font="1" aria-label="${t("Increase text size", "放大字号")}">A</button>
@@ -1092,6 +1089,108 @@
     resources: { en: "Resources", zh: "资源", render: resourceList }
   };
 
+  // Only entries created by this document may trigger a browser Back. Embedded
+  // previews navigate in memory so their clicks never move the editor's history.
+  const embedded = Boolean(preview) || window.top !== window;
+  const visits = new Map();
+  let currentVisit;
+  const backButton = document.createElement("button");
+  backButton.id = "page-back";
+  backButton.type = "button";
+  backButton.innerHTML = chevron;
+  $(".topbar nav").prepend(backButton);
+
+  function pageRoute(route) {
+    if (hiddenPages.has(route.split("/")[0])) return "home";
+    return Object.hasOwn(pages, route) || /^(news|resources)\//.test(route) ? route : "home";
+  }
+
+  function backRoute() {
+    const { previous, route } = currentVisit;
+    if (previous) return previous.route;
+    if (route === "home") return "";
+    return route.includes("/") ? route.split("/")[0] : "home";
+  }
+
+  function updateBackButton() {
+    const route = backRoute();
+    backButton.hidden = !route;
+    backButton.classList.toggle("resource-back", currentVisit.route.startsWith("resources/"));
+    backButton.classList.toggle("news-back", currentVisit.route.startsWith("news/"));
+    if (!route) return;
+    const target = pages[route]?.[language] ||
+      (route.startsWith("news/") ? t("post", "文章") : t("resource", "资料"));
+    backButton.title = t("Back to ", "返回") + target;
+    backButton.setAttribute("aria-label", backButton.title);
+  }
+
+  function saveView(link) {
+    const { route } = currentVisit;
+    currentVisit.view = {
+      y: window.scrollY,
+      focus: link && main.contains(link) ? [...main.querySelectorAll('a[href^="#"]')].indexOf(link) : -1,
+      open: [...main.querySelectorAll("details")].map(el => el.open),
+      papers: route === "research" && { ...paperFilters },
+      library: route === "resources" && { ...resourceFilters, tags: [...resourceFilters.tags] },
+      news: route === "news" && newsFilter
+    };
+  }
+
+  function showVisit(visit, link) {
+    const initial = !currentVisit;
+    if (!initial && visit !== currentVisit) saveView(link);
+    currentVisit = visit;
+    const view = visit.view;
+    if (view?.papers) Object.assign(paperFilters, view.papers);
+    if (view?.library) Object.assign(resourceFilters, view.library, { tags: [...view.library.tags] });
+    if (view?.news) newsFilter = view.news;
+    closeMenu();
+    render();
+    if (initial) return;
+    if (view) main.querySelectorAll("details").forEach((el, i) => { el.open = view.open[i]; });
+    const focus = view?.focus >= 0 && main.querySelectorAll('a[href^="#"]')[view.focus];
+    window.scrollTo(0, view?.y || 0);
+    (focus || main).focus({ preventScroll: true });
+  }
+
+  function navigate(route, link, replace = false) {
+    const destination = pageRoute(route);
+    if (currentVisit?.route === destination && !replace) return;
+    const visit = { route: destination, previous: replace ? null : currentVisit };
+    if (!embedded) {
+      const id = performance.timeOrigin + "-" + visits.size;
+      const state = { ...history.state, homepageVisit: id };
+      const hash = "#" + destination;
+      if (replace) {
+        const keepURL = destination === route && !location.hash && destination === "home";
+        history.replaceState(state, "", keepURL ? location.href : hash);
+      } else {
+        history.pushState(state, "", hash);
+      }
+      visits.set(id, visit);
+    }
+    showVisit(visit, link);
+  }
+
+  function goBack() {
+    const previous = currentVisit.previous;
+    if (!previous) {
+      // Update the same entry so browser Forward still points back to this parent.
+      const route = backRoute();
+      if (!route) return;
+      if (!embedded) history.replaceState(history.state, "", "#" + route);
+      currentVisit.route = route;
+      currentVisit.view = null;
+      showVisit(currentVisit);
+    } else if (embedded) {
+      showVisit(previous);
+    } else if (visits.get(history.state?.homepageVisit) === currentVisit) {
+      backButton.disabled = true;
+      history.back();
+    }
+  }
+  backButton.addEventListener("click", goBack);
+
   // Switching layouts in place keeps filters, expanded articles and reader state intact.
   function setPageStyle() {
     const classic = pageStyle === "classic";
@@ -1120,11 +1219,7 @@
 
   function render() {
     $(".file-preview")?.close();
-    let route = location.hash.slice(1) || preview?.route || "";
-    if (hiddenPages.has(route.split("/")[0])) {
-      route = "home";
-      if (!preview) history.replaceState(null, "", "#home");
-    }
+    const route = currentVisit.route;
     const isPost = route.startsWith("news/");
     const post = isPost && newsItems.find(item => "news/" + encodeURIComponent(item.id) === route);
     const isReader = route.startsWith("resources/");
@@ -1142,6 +1237,7 @@
       .replaceAll("**", "").slice(0, 170);
 
     $(".brand").innerHTML = nameHtml();
+    updateBackButton();
     $("nav").setAttribute("aria-label", t("Main navigation", "主导航"));
     menu.setAttribute("aria-label", t("Menu", "菜单"));
     for (const link of links) {
@@ -1211,6 +1307,11 @@
   });
   document.addEventListener("click", event => {
     if (!menu.contains(event.target)) closeMenu();
+    if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const link = event.target.closest('a[href^="#"]:not([target]):not([download])');
+    if (!link) return;
+    event.preventDefault();
+    navigate(link.getAttribute("href").slice(1), link);
   });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && menu.getAttribute("aria-expanded") === "true") {
@@ -1243,13 +1344,17 @@
     main.querySelectorAll("details").forEach((item, i) => { item.open = open[i]; });
   });
 
-  let listPosition;
   main.addEventListener("click", async event => {
     const tag = event.target.closest(":is(.text-resource, .file-resource) [data-tag]");
     if (tag) {
       toggleTag(tag.dataset.tag);
-      listPosition = null;
-      location.hash = "resources";
+      if (!currentVisit.previous || currentVisit.previous.route === "resources") {
+        // Return to the list with the tag just picked, not its old selection.
+        if (currentVisit.previous) currentVisit.previous.view = null;
+        goBack();
+      } else {
+        navigate("resources");
+      }
       return;
     }
     const attachment = event.target.closest("[data-preview]");
@@ -1268,10 +1373,6 @@
       preference("homepage.readerSize", readerSize);
       sizeReader();
       return;
-    }
-    const link = event.target.closest('a[href^="#resources/"]');
-    if (link && $(".library")) {
-      listPosition = { y: window.scrollY, index: link.closest(".resource-item").dataset.index };
     }
     const email = event.target.closest(".copy-email");
     if (email) {
@@ -1319,15 +1420,19 @@
     }
     setTimeout(() => { button.textContent = t("Copy", "复制"); }, 1700);
   });
-  window.addEventListener("hashchange", () => {
-    const returning = $(".text-resource") && location.hash === "#resources" && listPosition;
-    if (!location.hash.startsWith("#resources/")) listPosition = null;
-    render();
-    const target = returning && main.querySelector(`.resource-item[data-index="${returning.index}"] h2 a`);
-    window.scrollTo(0, returning ? returning.y : 0);
-    (target || main).focus({ preventScroll: true });
-  });
+  if (!embedded) {
+    history.scrollRestoration = "manual";
+    const restore = () => {
+      backButton.disabled = false;
+      const visit = visits.get(history.state?.homepageVisit);
+      const route = location.hash.slice(1) || "home";
+      if (!visit || visit.route !== route) navigate(route, null, true);
+      else if (visit !== currentVisit) showVisit(visit);
+    };
+    window.addEventListener("popstate", restore);
+    window.addEventListener("hashchange", restore);
+  }
   window.addEventListener("scroll", progress, { passive: true });
   new ResizeObserver(progress).observe(main);
-  render();
+  navigate(location.hash.slice(1) || preview?.route || "home", null, true);
 })();
