@@ -804,7 +804,9 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg></button>`).join("")}
       </div>
       <label class="resource-order">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></svg>
+      <span class="sort-label" aria-hidden="true"></span>
+      <svg class="sort-chevron" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+      <svg class="sort-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 20V4m-4 4 4-4 4 4m6-4v16m-4-4 4 4 4-4"/></svg>
       <select id="resource-sort" aria-label="${t("Sort resources", "资源排序")}">
         <option value="">${t("Default order", "默认排序")}</option>
         <option value="name-asc">${t("Name A–Z", "名称升序")}</option>
@@ -821,6 +823,7 @@
 
   function bindResourceOrder() {
     const picker = $("#resource-sort");
+    const sortLabel = main.querySelector(".sort-label");
     const list = $(".resource-list");
     // Keep the initial pinned order for reset and stable ties. Moving the
     // existing nodes preserves search highlights, filters and resource IDs.
@@ -840,7 +843,7 @@
       resourceFilters.sort = picker.value;
       const rows = resourceTypes.sortRows(original, picker.value, language);
       list.replaceChildren(...rows.map(row => row.el));
-      picker.title = picker.selectedOptions[0].textContent;
+      sortLabel.textContent = picker.title = picker.selectedOptions[0].textContent;
     }
     picker.value = resourceFilters.sort;
     sort();
