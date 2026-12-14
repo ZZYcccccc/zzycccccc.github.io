@@ -1,4 +1,4 @@
-(function startHomepage() {
+(function startHomepage(resources) {
   "use strict";
 
   const $ = (selector) => document.querySelector(selector);
@@ -1672,4 +1672,4 @@
   window.addEventListener("scroll", progress, { passive: true });
   new ResizeObserver(progress).observe(main);
   navigate(locationRoute(), null, true);
-})();
+})(resources.filter(item => item.status === undefined || item.status === "published"));
