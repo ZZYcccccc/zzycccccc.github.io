@@ -12,6 +12,27 @@
   const links = [...document.querySelectorAll("#navigation a")];
   const preview = window.__homepagePreview;
   const settings = profile.settings || {};
+  // Stabilize all relative asset paths when switching between / and /r/ in place.
+  const siteRoot = new URL(".", document.baseURI);
+  const webSite = ["http:", "https:"].includes(siteRoot.protocol);
+  if (webSite) {
+    const base = $("base") || document.head.appendChild(document.createElement("base"));
+    base.href = siteRoot.href;
+  }
+  const routeFor = item => "resources/" + encodeURIComponent(item.id);
+  const resourcesByRoute = new Map(resources.map(item => [routeFor(item), item]));
+  const resourcePaths = new Map(resources.map(item => [resourceIds.path(item.id), routeFor(item)]));
+  function locationRoute() {
+    if (location.hash) return location.hash.slice(1);
+    const path = location.pathname.slice(siteRoot.pathname.length);
+    if (path.startsWith("r/")) return resourcePaths.get(path) || "resources/";
+    return preview?.route || "home";
+  }
+  function routeAddress(route) {
+    const item = resourcesByRoute.get(route);
+    if (!webSite) return new URL("#" + route, location.href).href;
+    return new URL(item ? resourceIds.path(item.id) : "#" + route, siteRoot).href;
+  }
   const hiddenPages = new Set(settings.hidden || []);
   hiddenPages.delete("home");
 
@@ -799,12 +820,11 @@
     bindTagControls(apply);
   }
 
-  function copyButton(action, label, title, share = false) {
+  function copyButton(action, label, title) {
     return `<button type="button" class="copy-resource" ${action} title="${label}" aria-label="${label} · ${title}">
       <svg viewBox="0 0 24 24" aria-hidden="true">
-        ${share ? `<path d="${resourceGlyphs.link}"/>` : `
-          <rect x="8" y="8" width="12" height="13" rx="2.5"/>
-          <path d="M4.5 16H4a1.5 1.5 0 0 1-1.5-1.5V5A2.5 2.5 0 0 1 5 2.5h9.5A1.5 1.5 0 0 1 16 4v.5"/>`}
+        <rect x="8" y="8" width="12" height="13" rx="2.5"/>
+        <path d="M4.5 16H4a1.5 1.5 0 0 1-1.5-1.5V5A2.5 2.5 0 0 1 5 2.5h9.5A1.5 1.5 0 0 1 16 4v.5"/>
       </svg>
       <span class="copy-label">${label}</span><span class="copy-feedback" role="status"></span>
     </button>`;
@@ -851,7 +871,12 @@
   }
 
   function resourcePage(item) {
-    if (!item) return `<h1>${t("Resource not found", "未找到资料")}</h1>`;
+    if (!item) return `<div class="resource-missing">
+      ${resourceIcon("file")}
+      <h1>${t("Resource not found", "未找到这份资源")}</h1>
+      <p>${t("This link may be incorrect or the resource is no longer public.", "链接可能有误，或资源已停止公开。")}</p>
+      <a href="#resources">${t("Back to resources", "返回资源列表")}${chevron}</a>
+    </div>`;
     const entry = resourceDetails(item, resources.indexOf(item));
     if (item.kind !== "text") return `<div class="file-resource">${resourceRow(entry, true)}</div>`;
     const { index, category, tags } = entry;
@@ -876,6 +901,7 @@
         <h1>${title}</h1>
         ${meta ? `<div class="reader-meta">${meta}</div>` : ""}
         ${tagButtons(tags)}
+        ${shareControls(index)}
       </header>
       <div class="text-body" dir="auto" lang="${locale}"></div>
     </article>`;
@@ -922,15 +948,18 @@
     </svg></span>`;
   }
 
-  // The page URL survives file replacement and works under a project subdirectory.
-  function resourceAddress(item) {
-    if (!hasText(item.id)) return "";
-    const url = new URL(document.baseURI);
-    if (!["http:", "https:"].includes(url.protocol)) return "";
-    if ($('meta[name="editor-token"]')) url.pathname = "/preview/";
-    url.search = "";
-    url.hash = "resources/" + encodeURIComponent(item.id);
-    return url.href;
+  function shareControls(index) {
+    return !webSite || preview ? "" : resourceShare.controls(index, language);
+  }
+
+  function shareOptions(index) {
+    const item = resources[index];
+    const entry = resourceDetails(item, index);
+    const origin = $('meta[name="editor-token"]') ? new URL("/preview/", siteRoot) : siteRoot;
+    return { item, language, title: translated(item.title) || entry.name,
+      url: new URL(resourceIds.path(item.id), origin).href,
+      summary: translated(item.description) ||
+        (item.kind === "text" ? textExcerpt(item) : [displayName(), entry.name].filter(Boolean).join(" · ")) };
   }
 
   function resourceRow(entry, detail = false) {
@@ -941,26 +970,22 @@
     const label = categoryLabel(category);
     const kind = type === "link" ? escape(name) : text || type === "markdown" || !format ? local(typeNames[type]) : escape(format);
     const info = [label !== title && label, kind, fileSize(item.bytes)].filter(Boolean).join(" · ");
-    let link = title, actions = "";
+    const read = escape(routeAddress(routeFor(item)));
+    const detailLink = `data-resource-detail="${index}" href="${read}"`;
+    const link = `<a ${detailLink}>${title}</a>`;
+    let actions = "";
     if (url) {
       const attrs = `href="${escape(url.href)}" target="_blank" rel="noopener noreferrer"`;
-      link = `<a ${attrs}>${title}</a>`;
       actions = `<a class="resource-read resource-open" ${attrs} aria-label="${t("Open in a new tab", "在新标签页打开")} · ${title}">${t("Open", "访问")} ↗</a>`
-        + copyButton(`data-copy-link="${index}"`, t("Copy link", "复制链接"), title);
+        + copyButton(`data-copy-link="${index}"`, t("Copy external link", "复制外部链接"), title);
     } else if (text) {
-      const read = "#resources/" + encodeURIComponent(item.id);
-      link = `<a href="${read}">${title}</a>`;
-      actions = `<a class="resource-read" href="${read}" aria-label="${t("Read", "在线阅读")} · ${title}">${t("Read", "阅读")}${chevron}</a>`
+      actions = `<a class="resource-read" ${detailLink} aria-label="${t("Read", "在线阅读")} · ${title}">${t("Read", "阅读")}${chevron}</a>`
         + copyButton(`data-copy-text="${index}"`, t("Copy text", "复制全文"), title) + textDownload(index, title);
     } else if (entry.file) {
       if (previewType(entry)) {
-        link = `<button type="button" data-preview="${index}">${title}</button>`;
         const action = type === "pdf" ? t("Preview PDF", "在线预览")
           : type === "markdown" ? t("Read", "阅读") : t("Preview", "预览");
         actions = `<button type="button" class="resource-read" data-preview="${index}" aria-label="${action} · ${title}">${action}${chevron}</button>`;
-      }
-      if (resourceAddress(item)) {
-        actions += copyButton(`data-copy-resource="${index}"`, t("Copy resource link", "复制资源链接"), title, true);
       }
       actions += fileDownload(entry, title);
     }
@@ -973,7 +998,7 @@
           ${info ? `<small>${info}</small>` : ""}
           ${tagButtons(tags)}
         </div>
-        <div class="text-actions">${actions}</div>
+        <div class="text-actions">${actions}${shareControls(index)}</div>
       </article>`;
   }
 
@@ -1140,7 +1165,7 @@
     const { route } = currentVisit;
     currentVisit.view = {
       y: window.scrollY,
-      focus: link && main.contains(link) ? [...main.querySelectorAll('a[href^="#"]')].indexOf(link) : -1,
+      focus: link && main.contains(link) ? [...main.querySelectorAll('a[href^="#"], a[data-resource-detail]')].indexOf(link) : -1,
       open: [...main.querySelectorAll("details")].map(el => el.open),
       papers: route === "research" && { ...paperFilters },
       library: route === "resources" && { ...resourceFilters, tags: [...resourceFilters.tags] },
@@ -1160,7 +1185,7 @@
     render();
     if (initial) return;
     if (view) main.querySelectorAll("details").forEach((el, i) => { el.open = view.open[i]; });
-    const focus = view?.focus >= 0 && main.querySelectorAll('a[href^="#"]')[view.focus];
+    const focus = view?.focus >= 0 && main.querySelectorAll('a[href^="#"], a[data-resource-detail]')[view.focus];
     window.scrollTo(0, view?.y || 0);
     (focus || main).focus({ preventScroll: true });
   }
@@ -1173,12 +1198,12 @@
       const id = performance.timeOrigin + "-" + visits.size;
       const state = { ...history.state, homepageVisit: id };
       delete state.pdfPreview;
-      const hash = "#" + destination;
+      const address = routeAddress(destination);
       if (replace) {
         const keepURL = destination === route && !location.hash && destination === "home";
-        history.replaceState(state, "", keepURL ? location.href : hash);
+        history.replaceState(state, "", keepURL ? location.href : address);
       } else {
-        history.pushState(state, "", hash);
+        history.pushState(state, "", address);
       }
       visits.set(id, visit);
     }
@@ -1191,7 +1216,7 @@
       // Update the same entry so browser Forward still points back to this parent.
       const route = backRoute();
       if (!route) return;
-      if (!embedded) history.replaceState(history.state, "", "#" + route);
+      if (!embedded) history.replaceState(history.state, "", routeAddress(route));
       currentVisit.route = route;
       currentVisit.view = null;
       showVisit(currentVisit);
@@ -1232,11 +1257,12 @@
 
   function render() {
     $(".file-preview")?.close();
+    $(".share-dialog")?.close();
     const route = currentVisit.route;
     const isPost = route.startsWith("news/");
     const post = isPost && newsItems.find(item => "news/" + encodeURIComponent(item.id) === route);
     const isReader = route.startsWith("resources/");
-    const note = isReader && resources.find(item => hasText(item.id) && "resources/" + encodeURIComponent(item.id) === route);
+    const note = isReader && resourcesByRoute.get(route);
     const key = isPost ? "news" : isReader ? "resources" : route;
     const page = Object.hasOwn(pages, key) ? pages[key] : pages.home;
     const isHome = page === pages.home;
@@ -1321,6 +1347,11 @@
   document.addEventListener("click", event => {
     if (!menu.contains(event.target)) closeMenu();
     if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+    const detail = event.target.closest("a[data-resource-detail]");
+    if (detail) {
+      event.preventDefault();
+      return navigate(routeFor(resources[detail.dataset.resourceDetail]), detail);
+    }
     const link = event.target.closest('a[href^="#"]:not([target]):not([download])');
     if (!link) return;
     event.preventDefault();
@@ -1372,13 +1403,18 @@
     }
     const attachment = event.target.closest("[data-preview]");
     if (attachment) return previewFile(Number(attachment.dataset.preview));
+    const share = event.target.closest("[data-copy-resource], [data-share]");
+    if (share) {
+      const options = shareOptions(Number(share.dataset.copyResource ?? share.dataset.share));
+      return share.hasAttribute("data-share") ? resourceShare.open(options) : resourceShare.copy(share, options);
+    }
     const copy = event.target.closest(".copy-resource");
     if (copy) {
-      const { copyText, copyLink, copyResource: share } = copy.dataset;
-      const item = resources[copyText ?? copyLink ?? share];
+      const { copyText, copyLink } = copy.dataset;
+      const item = resources[copyText ?? copyLink];
       if (item.kind === "text") return copyResource(copy, translated(item.text));
       if (item.kind === "link") return copyResource(copy, resourceTypes.webURL(item.url)?.href);
-      return copyResource(copy, resourceAddress(item));
+      return;
     }
     const font = event.target.closest("[data-font]");
     if (font) {
@@ -1438,7 +1474,7 @@
     const restore = () => {
       backButton.disabled = false;
       const visit = visits.get(history.state?.homepageVisit);
-      const route = location.hash.slice(1) || "home";
+      const route = locationRoute();
       const reader = $("dialog.pdf-reader[open]");
       const index = history.state?.pdfPreview;
       if (reader && Number(reader.dataset.index) !== index) reader.close();
@@ -1452,5 +1488,5 @@
   }
   window.addEventListener("scroll", progress, { passive: true });
   new ResizeObserver(progress).observe(main);
-  navigate(location.hash.slice(1) || preview?.route || "home", null, true);
+  navigate(locationRoute(), null, true);
 })();

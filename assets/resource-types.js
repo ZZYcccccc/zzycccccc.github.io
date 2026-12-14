@@ -139,3 +139,4 @@ const resourceTypes = (() => {
   }
   return { describe, webURL, copy, markdown };
 })();
+if (typeof module !== "undefined") module.exports = resourceTypes;

@@ -1,0 +1,72 @@
+/* Shared between the local editor and visitor pages. */
+.share-tools, .share-dialog :is(.share-head, .share-url, .share-options) {
+  display: flex; align-items: center; gap: 6px;
+}
+.share-tools { flex: none; }
+.share-tools button, .share-dialog :is(button, a) {
+  display: inline-flex;
+  position: relative;
+  flex: none;
+  gap: 5px;
+  align-items: center;
+  justify-content: center;
+  color: var(--accent);
+  border-radius: 22px;
+  min-height: 40px;
+  padding: 0 12px;
+  font: 500 14px/1.4 -apple-system, BlinkMacSystemFont, "Helvetica Neue", "PingFang SC", sans-serif;
+  background: transparent;
+  text-decoration: none;
+}
+.share-tools svg, .share-dialog svg {
+  width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.85;
+  stroke-linecap: round; stroke-linejoin: round; fill: none;
+}
+.resource-list .share-tools button { padding: 0; width: 40px; background: var(--tint); }
+.resource-list .share-label { display: none; }
+.share-tools button:hover, .share-dialog :is(button, a):hover { background: var(--soft); text-decoration: none; }
+.share-tools .copy-feedback:not(:empty), .share-dialog .copy-feedback:not(:empty) {
+  position: absolute; bottom: calc(100% + 6px); right: 0; white-space: nowrap; pointer-events: none;
+  font-size: 13px; padding: 6px 10px; border-radius: 9px; color: var(--surface); background: var(--ink); z-index: 2;
+}
+body:has(dialog.share-dialog[open]) { overflow: hidden; }
+dialog.share-dialog {
+  color: var(--ink); background: var(--surface);
+  width: min(410px, 100% - 24px); max-width: none; max-height: calc(100dvh - 24px);
+  border: 1px solid var(--line); border-radius: 24px; padding: 16px 20px;
+  box-shadow: 0 20px 70px #10152230; text-align: center; overscroll-behavior: contain;
+}
+.share-dialog::backdrop { background: #10172160; backdrop-filter: blur(6px); }
+.share-head { justify-content: space-between; font-size: 18px; }
+.share-dialog [data-close] { background: var(--tint); color: var(--secondary); width: 34px; min-height: 34px; padding: 0; }
+.share-card { padding: 18px 0 20px; }
+.share-qr canvas {
+  display: block; width: min(210px, 100%, 36dvh); height: auto; margin: 0 auto 16px;
+  border-radius: 12px; background: #fff; box-shadow: 0 0 0 1px var(--line);
+}
+.share-title, .share-summary {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+.share-title { font-size: 18px; font-weight: 600; line-height: 1.4; }
+.share-summary, .share-hint { color: var(--secondary); font-size: 13px; line-height: 1.5; margin: 6px 0 0; }
+.share-hint:empty { display: none; }
+.share-url { background: var(--tint); padding: 4px 4px 4px 13px; border-radius: 16px; }
+.share-url input { width: 100%; min-width: 0; font: inherit; font-size: 14px; color: var(--secondary); background: transparent; border: 0; padding: 0; text-overflow: ellipsis; }
+.share-dialog .share-url button { background: var(--accent); color: var(--surface); font-weight: 600; border-radius: 13px; }
+.share-dialog .share-url button:hover { filter: brightness(1.08); background: var(--accent); color: var(--surface); }
+.share-options { justify-content: center; flex-wrap: wrap; margin-top: 6px; }
+.share-hint { margin: 4px 6px; }
+@media(max-width: 620px) {
+  .share-dialog .share-url input { font-size: 16px; }
+  .share-tools button, .share-dialog :is(button,a) { min-height: 44px; padding-inline: 8px; }
+  .share-dialog [data-close] { min-height: 40px; width: 40px; }
+  .share-tools button { font-size: 13px; }
+  .share-dialog .share-url button svg { display: none; }
+  dialog.share-dialog { padding-inline: 14px; }
+}
+@media(max-width: 365px) {
+  .share-tools { gap: 0; }
+  .share-tools button { font-size: 12px; padding-inline: 5px; }
+}
+@media print { .share-tools { display: none; } }
