@@ -14,9 +14,10 @@ const resources = [
       "en": "Contact Information"
     },
     "text": {
-      "zh": "邮箱：zhangyc2025@mail.sustech.edu.cn\n学校地址：广东省深圳市南山区学苑大道1088号\n邮政编码：518055",
-      "en": "Email: zhangyc2025@mail.sustech.edu.cn\nUniversity Address: No. 1088 Xueyuan Avenue, Nanshan District, Shenzhen, Guangdong, China\nPostal Code: 518055"
+      "zh": "邮箱：zhangyc2025@mail.sustech.edu.cn\n地址：广东省深圳市南山区学苑大道1088号\n邮政编码：518055",
+      "en": "Email: zhangyc2025@mail.sustech.edu.cn\nAddress: No. 1088 Xueyuan Avenue, Nanshan District, Shenzhen, Guangdong, China\nPostal Code: 518055"
     },
+    "version": "v1.0",
     "description": {
       "zh": "",
       "en": ""
@@ -25,7 +26,6 @@ const resources = [
     "keywords": "",
     "pinned": true,
     "createdAt": "2026-12-13T11:37:09.048Z",
-    "updatedAt": "2026-12-13T12:46:56.517Z",
-    "version": "v1.0"
+    "updatedAt": "2026-12-16T14:01:48.736Z"
   }
 ];
